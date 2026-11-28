@@ -65,6 +65,8 @@ const commands = [
 ];
 
 export const markdownModule = {
+  label: "Text",
+  create: () => ({ markdown: "" }),
   sourceLabel: "Markdown",
   validate(data) {
     if (typeof data.markdown !== "string") throw new Error("A Markdown block needs a text payload.");

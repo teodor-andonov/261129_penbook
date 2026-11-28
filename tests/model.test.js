@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import "../src/setup.js";
 import { contentBlocks, DocumentHistory, validateDocument } from "../src/document.js";
+import { cloneBlock, transferBlocks } from "../src/blocks.js";
+import { convertLayout } from "../src/spatial.js";
 import { parseMarkdown, serializeMarkdown } from "../src/markdown.js";
 
 const note = () => JSON.parse(readFileSync(new URL("../public/demos/workshop-follow-up.json", import.meta.url), "utf8"));
@@ -23,8 +25,8 @@ test("containers hold ordered blocks and unknown content data survives validatio
 test("critical structure and known payloads are validated", () => {
   const invalidCases = [
     [data => { data.version = 2; }, /version 1/],
-    [data => { data.root.layout = "grid"; }, /Unsupported layout/],
-    [data => { data.root.width = -1; }, /positive number/],
+    [data => { data.root.layout = "unsupported"; }, /Unsupported layout/],
+    [data => { data.root.width = -1; }, /Invalid width/],
     [data => { data.root.gap = -1; }, /nonnegative number/],
     [data => { data.root.children[0].id = data.root.id; }, /Duplicate block ID/],
     [data => { data.root.children[0].children = []; }, /cannot own children/],
@@ -95,4 +97,37 @@ test("formatting and permitted links parse while unsafe links and HTML stay text
   assert.equal(parsed.child(2).child(1).firstChild.firstChild.marks[0].attrs.href, "https://example.com/");
   assert.match(parsed.lastChild.textContent, /javascript:.*<img.*<\/script>/);
   assert.equal(parsed.lastChild.firstChild.marks.length, 0);
+});
+
+test("conversion to grid and flow preserves reading order, identity and freeform placement", () => {
+  const data = note();
+  data.root.children[0].placement = { free: { x: -120, y: 18, width: 200, height: 90 } };
+  const placement = structuredClone(data.root.children[0].placement.free);
+  const history = new DocumentHistory(data);
+  for (const layout of ["freeform", "grid", "horizontal-flow", "freeform"]) {
+    history.commit(draft => convertLayout(draft.root, layout));
+  }
+  assert.deepEqual(history.current.root.children[0].placement.free, placement);
+  assert.deepEqual(history.current.root.children.map(child => child.id), ["summary", "checklist"]);
+  history.undo();
+  assert.equal(history.current.root.layout, "horizontal-flow");
+});
+
+test("generic transfer rejects cycles and duplication changes only block identity", () => {
+  const data = note();
+  const child = data.root.children.shift();
+  data.root.children.push({
+    id: "outer", kind: "container", layout: "freeform", children: [
+      { id: "inner", kind: "container", layout: "grid", children: [child] },
+    ],
+  });
+  const history = new DocumentHistory(data);
+  assert.throws(() => history.commit(draft => transferBlocks(draft.root, ["outer"], "inner")), /descendants/);
+  assert.equal(history.current, data);
+  assert.equal(history.commit(draft => transferBlocks(draft.root, [child.id], data.root.id)), true);
+  assert.equal(history.current.root.children.at(-1).id, child.id);
+  const shared = { id: "media", type: "image", kind: "content", data: { resource: "one" } };
+  const copy = cloneBlock(shared);
+  assert.notEqual(copy.id, shared.id);
+  assert.equal(copy.data.resource, shared.data.resource);
 });

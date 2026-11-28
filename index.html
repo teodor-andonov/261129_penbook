@@ -28,9 +28,26 @@
       <button id="undo">Undo</button>
       <button id="redo">Redo</button>
     </div>
+    <div class="mode-tools" role="group" aria-label="Editing mode">
+      <button id="compose">Composition</button>
+      <button id="content">Content</button>
+    </div>
+    <div class="spatial-tools" role="group" aria-label="Spatial view">
+      <label>View <select id="spatial-view"><option value="scroll">Scroll</option><option value="canvas">Canvas</option></select></label>
+      <span id="camera-tools" hidden>
+        <button id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-level"></output>
+        <button id="zoom-in" aria-label="Zoom in">+</button><button id="reset-camera">Reset camera</button>
+      </span>
+    </div>
     <div class="module-tools" id="module-tools" role="group" aria-label="Text formatting"></div>
   </div>
-  <main id="workspace"></main>
+  <div class="work-area">
+    <aside id="sidebar" aria-label="Composition" hidden>
+      <section><h2>Hierarchy</h2><div id="hierarchy"></div></section>
+      <section id="properties"><h2>Properties</h2><div id="fields"></div></section>
+    </aside>
+    <main id="workspace"></main>
+  </div>
   <footer class="app-status">
     <span id="file-state"></span>
     <span id="notice" role="status"></span>

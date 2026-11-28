@@ -20,6 +20,8 @@ const json = {
 };
 
 const escapes = { "<": "\\u003c", ">": "\\u003e", "&": "\\u0026" };
+const assetResolver = 'const r=document.getElementById("document-resources");const a=JSON.parse(r.textContent);for(const i of document.querySelectorAll("img[data-resource]")){const k=i.dataset.resource;if(Object.hasOwn(a,k)){const v=a[k];i.src="data:"+v.mime+";base64,"+v.bytes;}}';
+const assetResolverHash = "NcVFnKuue+yHMfZZ/Z1BPHUAEHgClqu6IV+5qLDvn4M=";
 const html = {
   extension: ".html", mime: "text/html",
   decode(text) {
@@ -29,10 +31,21 @@ const html = {
     if (sources.length !== 1 || sources[0].getAttribute("type") !== "application/json") {
       throw new Error("Expected one inert Penbook document-source script.");
     }
-    return decodeSource(sources[0].textContent);
+    const data = decodeSource(sources[0].textContent);
+    const resources = template.content.querySelectorAll("script#document-resources");
+    if (resources.length) {
+      if (resources.length !== 1 || resources[0].getAttribute("type") !== "application/json"
+          || Object.hasOwn(data, "resources")) throw new Error("Invalid HTML resource section.");
+      try { data.resources = JSON.parse(resources[0].textContent); }
+      catch { throw new Error("The resource section is not valid JSON."); }
+    }
+    return validateDocument(data);
   },
   encode(data) {
-    const source = encodeSource(data).replace(/[<>&]/g, character => escapes[character]);
+    validateDocument(data);
+    const { resources, ...composition } = data;
+    const embedded = resources && Object.keys(resources).length > 0;
+    const source = encodeSource(composition).replace(/[<>&]/g, character => escapes[character]);
     const title = document.createElement("title");
     title.textContent = data.title;
     return [
@@ -42,7 +55,7 @@ const html = {
       "<head>",
       '<meta charset="utf-8">',
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
-      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">',
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'${embedded ? "; script-src 'sha256-" + assetResolverHash + "'" : ""}">`,
       '<script id="document-source" type="application/json">',
       source,
       "</script>",
@@ -50,9 +63,15 @@ const html = {
       "<style>",
       paperStyles,
       "</style>",
+      ...(embedded ? [
+        '<script id="document-resources" type="application/json">',
+        JSON.stringify(resources).replace(/[<>&]/g, character => escapes[character]),
+        "</script>",
+      ] : []),
       "</head>",
       '<body class="reader">',
-      renderPaper(data).outerHTML,
+      renderPaper(data, undefined, embedded).outerHTML,
+      ...(embedded ? ["<script>" + assetResolver + "</script>"] : []),
       "</body>",
       "</html>",
       "",

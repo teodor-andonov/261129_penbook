@@ -1,4 +1,5 @@
 import { contentModules, layouts, views } from "./document.js";
+import { applyAppearance } from "./spatial.js";
 
 export const verticalFlow = {
   validate(block) {
@@ -9,7 +10,6 @@ export const verticalFlow = {
   arrange(host, block) {
     host.classList.add("vertical-flow");
     if (block.gap !== undefined) host.style.gap = block.gap + "px";
-    if (block.width !== undefined) host.style.width = block.width + "px";
   },
 };
 
@@ -19,7 +19,7 @@ export const scrollView = {
   },
 };
 
-export function renderPaper(data, mountContent) {
+export function renderPaper(data, mountContent, embedded = false) {
   const paper = renderBlock(data.root);
   paper.classList.add("paper");
   paper.setAttribute("aria-label", data.title);
@@ -28,16 +28,28 @@ export function renderPaper(data, mountContent) {
   function renderBlock(block) {
     const host = document.createElement(block === data.root ? "article" : "div");
     host.dataset.blockId = block.id;
+    applyAppearance(host, block);
+    if (block.z !== undefined) host.style.zIndex = block.z;
     if (block.kind === "container") {
-      layouts.get(block.layout).arrange(host, block);
-      for (const child of block.children) host.append(renderBlock(child));
+      const layout = layouts.get(block.layout);
+      const geometry = layout.arrange(host, block);
+      if (block.gap !== undefined) host.style.gap = block.gap + "px";
+      for (const [index, child] of block.children.entries()) {
+        const childHost = renderBlock(child);
+        const mainAxis = block.layout === "horizontal-flow" ? "width" : "height";
+        if (child[mainAxis] === "fill" && !Number.isFinite(block[mainAxis]) && block[mainAxis] !== "fill") {
+          childHost.style[mainAxis] = "fit-content";
+        }
+        layout.place?.(childHost, child, index, block, geometry);
+        host.append(childHost);
+      }
     } else {
       host.classList.add("content-block");
       const module = contentModules.get(block.type);
       if (mountContent && module?.mountEditor) {
         mountContent(host, block, module);
       } else if (module) {
-        host.append(module.present(block.data));
+        host.append(module.present(block.data, { resources: data.resources ?? {}, embedded }));
       } else {
         const placeholder = document.createElement("p");
         placeholder.className = "unsupported";
@@ -49,6 +61,6 @@ export function renderPaper(data, mountContent) {
   }
 }
 
-export function showPaper(host, data, mountContent) {
-  views.get(data.preset.view).frame(host, renderPaper(data, mountContent));
+export function showPaper(host, data, mountContent, view = data.preset.view, camera = { x: 0, y: 0, zoom: 1 }) {
+  views.get(view).frame(host, renderPaper(data, mountContent), camera);
 }

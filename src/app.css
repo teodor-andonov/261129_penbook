@@ -60,7 +60,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 #notice[data-error="true"] { color: #932719; }
 
 #workspace {
-  grid-row: 3;
+  min-width: 0;
   overflow: auto;
   padding: 36px 24px;
 }
@@ -92,3 +92,40 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
 dialog { border: 1px solid #cbd0c6; border-radius: 8px; background: #fbfbf6; padding: 18px; }
 dialog h2 { margin: 0 0 10px; font-size: 16px; }
 dialog::backdrop { background: #20251c45; }
+
+.work-area { grid-row: 3; display: flex; min-height: 0; }
+#workspace { flex: 1; }
+#sidebar {
+  width: 246px;
+  flex: 0 0 246px;
+  overflow: auto;
+  box-sizing: border-box;
+  border-inline-end: 1px solid #d9ddd3;
+  background: #fbfbf6;
+}
+#sidebar section { padding: 12px; border-bottom: 1px solid #d9ddd3; }
+#sidebar h2 { margin: 0 0 8px; font-size: 14px; }
+#hierarchy { display: grid; align-items: start; }
+#hierarchy button { text-align: start; overflow: hidden; text-overflow: ellipsis; }
+#fields { display: grid; gap: 8px; }
+#fields label { display: grid; gap: 2px; }
+#fields :is(input, select) { min-width: 0; box-sizing: border-box; font: inherit; color: inherit; }
+.paper [data-selected="true"], .paper[data-selected="true"] { outline: 2px solid #43866a; outline-offset: -2px; }
+.work-area [hidden] { display: none !important; }
+
+.canvas-frame { min-width: 100%; min-height: 100%; }
+.canvas-frame > .paper { margin: 0; transform-origin: top left; }
+[data-manipulate] { touch-action: none; cursor: move; }
+[data-manipulate] [data-resize] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 15px;
+  height: 15px;
+  background: #43866a;
+  cursor: nwse-resize;
+  z-index: 1;
+}
+#fields button { border-color: #d9ddd3; }
+#fields .help { color: #596352; margin: 0; font-size: 12px; }
+

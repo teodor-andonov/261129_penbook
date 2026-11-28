@@ -82,7 +82,12 @@ async page => {
       document.body.append(this);
     };
   });
-  await importFile(fixture + ".html");
+  const baselineHtml = await page.evaluate(async () => {
+    const { formats } = await import("/src/formats.js");
+    const baseline = await (await fetch("/demos/workshop-follow-up.json")).json();
+    return formats.get("html").encode(baseline);
+  });
+  await importFile(htmlFile("workshop-baseline.html", baselineHtml));
   const originalPaper = await paper.evaluate(element => element.querySelector("h1")?.textContent);
   await importFile(fixture + ".json");
   check(await summary.locator("h1").textContent() === originalPaper && originalPaper === "Workshop follow-up",

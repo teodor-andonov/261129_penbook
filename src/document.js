@@ -1,3 +1,6 @@
+import { sizeModes } from "./spatial.js";
+import { validateResources } from "./visual-modules.js";
+
 export const contentModules = new Map();
 export const layouts = new Map();
 export const views = new Map();
@@ -21,6 +24,10 @@ export function validateDocument(document) {
   requireValue(record(document.preset) && views.has(document.preset.view), "Unsupported document view.");
   requireValue(record(document.root) && document.root.kind === "container", "The root must be a container.");
 
+  if (document.resources !== undefined) {
+    requireValue(record(document.resources), "Resources must be keyed by ID.");
+    validateResources(document.resources);
+  }
   const seen = new Set();
   const pending = [{ block: document.root, depth: 0 }];
   while (pending.length) {
@@ -30,14 +37,28 @@ export function validateDocument(document) {
     requireValue(!seen.has(block.id), "Duplicate block ID: " + block.id + ".");
     seen.add(block.id);
 
+    for (const axis of ["width", "height"]) {
+      requireValue(block[axis] === undefined || sizeModes.includes(block[axis])
+        || (Number.isFinite(block[axis]) && block[axis] > 0),
+        "Invalid " + axis + " for block " + block.id + ".");
+    }
+    for (const key of ["gap", "padding"]) {
+      requireValue(block[key] === undefined || (Number.isFinite(block[key]) && block[key] >= 0),
+        key[0].toUpperCase() + key.slice(1) + " must be a nonnegative number.");
+    }
+    for (const key of ["background", "border"]) {
+      requireValue(block[key] === undefined || /^#[a-f\d]{6}$/i.test(block[key]), "Choose a six-digit hex " + key + ".");
+    }
+    requireValue(block.align === undefined || ["start", "center", "end", "stretch"].includes(block.align),
+      "Unsupported alignment.");
+    requireValue(block.clip === undefined || typeof block.clip === "boolean", "Invalid clipping setting.");
+    requireValue(block.z === undefined || Number.isInteger(block.z), "Draw order must be an integer.");
+    requireValue(block.placement === undefined || record(block.placement), "Invalid child placement.");
     if (block.kind === "container") {
       const layout = layouts.get(block.layout);
       requireValue(layout, "Unsupported layout in block " + block.id + ".");
       requireValue(Array.isArray(block.children), "Container " + block.id + " needs a children array.");
-      requireValue(block.width === undefined || (Number.isFinite(block.width) && block.width > 0),
-        "Width in block " + block.id + " must be a positive number.");
-      requireValue(!Object.hasOwn(block, "height"), "Block " + block.id + " must use automatic height.");
-      layout.validate(block);
+      layout.validate?.(block);
       for (const child of block.children) pending.push({ block: child, depth: depth + 1 });
       continue;
     }
@@ -68,6 +89,12 @@ export function contentBlocks(block) {
   return block.children.flatMap(contentBlocks);
 }
 
+function sameResources(a = {}, b = {}) {
+  const ids = Object.keys(a);
+  return ids.length === Object.keys(b).length && ids.every(id =>
+    Object.hasOwn(b, id) && a[id].mime === b[id].mime && a[id].bytes === b[id].bytes);
+}
+
 export class DocumentHistory {
   #past = [];
   #future = [];
@@ -89,7 +116,9 @@ export class DocumentHistory {
     const next = structuredClone(this.#current);
     change(next);
     validateDocument(next);
-    if (JSON.stringify(next) === JSON.stringify(this.#current)) return false;
+    const { resources, ...composition } = next;
+    const { resources: oldResources, ...oldComposition } = this.#current;
+    if (JSON.stringify(composition) === JSON.stringify(oldComposition) && sameResources(resources, oldResources)) return false;
 
     const now = performance.now();
     if (!typingBlock || typingBlock !== this.#lastTyping?.block || now - this.#lastTyping.time > 750) {
