@@ -5,22 +5,11 @@ const fileTypes = [...formats].map(([name, format]) => ({
   accept: { [format.mime]: [format.extension] },
 }));
 
-let useStandardPicker = false;
-
 export async function pickDocument() {
-  if (useStandardPicker || typeof window.showOpenFilePicker !== "function") return pickWithFileInput();
-  try {
+  if (typeof window.showOpenFilePicker === "function") {
     const [handle] = await window.showOpenFilePicker({ types: fileTypes, multiple: false });
     return { file: await handle.getFile(), handle };
-  } catch (error) {
-    if (error.name !== "NotAllowedError" && error.name !== "SecurityError") throw error;
-    useStandardPicker = true;
-    if (navigator.userActivation?.isActive) return pickWithFileInput();
-    throw new Error("The browser blocked file access. Click Open again to select the file.", { cause: error });
   }
-}
-
-function pickWithFileInput() {
   return new Promise(resolve => {
     const input = document.createElement("input");
     input.type = "file";

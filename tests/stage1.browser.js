@@ -68,36 +68,19 @@ async page => {
   const waitForFileAction = () => page.waitForFunction(() => !document.getElementById("open").disabled);
   const sandboxFileText = () => page.evaluate(async () => (await window.penbookTestHandle.getFile()).text());
 
-  async function instrumentFileInput() {
-    await page.evaluate(() => {
-      window.confirm = () => window.penbookConfirmAnswer;
-      const click = HTMLInputElement.prototype.click;
-      HTMLInputElement.prototype.click = function () {
-        if (this.type !== "file") return click.call(this);
-        document.getElementById("penbook-test-input")?.remove();
-        this.id = "penbook-test-input";
-        this.hidden = true;
-        document.body.append(this);
-      };
-    });
-  }
-
-  async function denyFileHandle(isActive) {
-    await page.evaluate(active => {
-      Object.defineProperty(navigator, "userActivation", { value: { isActive: active } });
-      window.showOpenFilePicker = async () => [{
-        async getFile() {
-          throw new DOMException("The request is not allowed by the user agent or the platform.", "NotAllowedError");
-        },
-      }];
-    }, isActive);
-  }
-
   await page.reload();
-  await instrumentFileInput();
   await page.evaluate(() => {
     window.showOpenFilePicker = undefined;
     window.showSaveFilePicker = undefined;
+    window.confirm = () => window.penbookConfirmAnswer;
+    const click = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function () {
+      if (this.type !== "file") return click.call(this);
+      document.getElementById("penbook-test-input")?.remove();
+      this.id = "penbook-test-input";
+      this.hidden = true;
+      document.body.append(this);
+    };
   });
   await importFile(fixture + ".html");
   const originalPaper = await paper.evaluate(element => element.querySelector("h1")?.textContent);
@@ -260,6 +243,13 @@ async page => {
   check((await status()).includes("Save canceled") && (await fileState()).includes("Unsaved changes"),
     "A save picker cancellation preserves the dirty state");
   await page.evaluate(() => {
+    window.showOpenFilePicker = async () => { throw new DOMException("Permission denied", "NotAllowedError"); };
+  });
+  await button("Open").click();
+  check((await status()).includes("Open failed. Permission denied") && await summary.locator("h2").textContent() === unchanged,
+    "A denied open leaves the last valid document in place");
+
+  await page.evaluate(() => {
     window.showSaveFilePicker = async () => ({
       name: "failed-write.html",
       async createWritable() {
@@ -290,33 +280,6 @@ async page => {
   check((await fileState()) === "saved-workshop.html · Saved"
     && (await sandboxFileText()).includes(unchanged + " saved"),
     "Save reuses the destination handle and writes the new snapshot");
-
-  await summary.locator("h2").click();
-  await page.keyboard.press("End");
-  await page.keyboard.type(" unsaved");
-  const pendingEdit = await summary.locator("h2").textContent();
-  await denyFileHandle(false);
-  await button("Open").click();
-  await waitForFileAction();
-  check((await status()).includes("Click Open again") && (await fileState()).includes("Unsaved changes")
-    && await summary.locator("h2").textContent() === pendingEdit,
-    "A denied getFile after activation expires asks for a fresh Open click and preserves unsaved edits");
-  await button("Open").click();
-  await page.locator("#penbook-test-input").dispatchEvent("cancel");
-  await waitForFileAction();
-  check((await status()).includes("Open canceled") && await summary.locator("h2").textContent() === pendingEdit,
-    "Canceling the standard picker preserves the open note");
-  await importFile(downloads + "workshop-edited.html");
-  check(await summary.locator("h2").textContent() === "Workshop follow-up draft"
-    && await summary.locator("strong").textContent() === "Send",
-    "The same Open button uses the standard picker after a denial");
-
-  await page.reload();
-  await instrumentFileInput();
-  await denyFileHandle(true);
-  await importFile(downloads + "workshop-edited.html");
-  check(await summary.locator("h2").textContent() === "Workshop follow-up draft",
-    "Open immediately uses the standard picker after a denial when the click is still active");
 
   return {
     browser: page.context().browser().version(),
