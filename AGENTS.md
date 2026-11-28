@@ -17,6 +17,7 @@
 - No need to read other references such as chats, my github repos or else unless asked.
 
 - Work through major scope and design choices with the user, explain practical trade-offs, and settle prototype plans together before implementing them.
+- When the user asks about software or development, assume no prior knowledge, explain terms in plain language, and walk through a concrete example.
 - At the start of work, commit any existing uncommitted changes. Commit completed work at the end, with intermediate commits for substantial steps as useful.
 - Update agreed architecture only when the decision is actually made.
 - Report blockers, compromises, deviations and evidence for the next prototype.

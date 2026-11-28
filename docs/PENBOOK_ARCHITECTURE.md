@@ -360,17 +360,19 @@ Use browser-native layout and measurement, not expensive duplicate geometry comp
 
 ### 5.1 One visual document
 
-**Established.** The central working surface is the live rendered document. Visual authoring should look as close as possible to final presentation. Editing affordances, outlines, handles, temporary selection and module tools are additional authoring layers. Do not maintain independently designed authoring and final visual documents. Reuse the visual rendering logic wherever practical, while accepting that an editor (e.g. Canvas or Markdown source input) may have temporary controls absent in the presentation.
+**Established.** The central working surface is the live rendered document. The Edit view uses the presentation's styling and layout and lets the user work directly on that rendered content. Editing affordances, outlines, handles, temporary selection and module tools are additional authoring layers. Share visual rendering logic wherever practical.
 
-Three complementary access surfaces:
+The application offers three document views. These are separate from navigation choices such as scroll, pan/zoom and paged navigation.
 
-| Surface | Behaviour |
+| View | Behaviour |
 |---|---|
-| Editor | Live, visually editable composition, with two editing modes (see §6) and contextual tools. Persistent edits go through document transactions. |
-| Preview / presentation | The same document without authoring chrome; optional reader interaction. Can be experienced inside Penbook and in standalone HTML. |
+| Edit | Live, visually editable composition with contextual tools. Composition and content are working modes within Edit (see §6). Persistent edits go through document transactions. |
+| Preview | The rendered document without editing controls. Saved standalone HTML provides the reader-facing presentation. |
 | Source | Inspect/edit the authoritative document JSON or the selected module's native payload. Generated HTML is inspectable but not authoritative. |
 
-Source editing is an explicit operation: parse and validate before applying; report errors and preserve the last valid state. A native payload (Markdown, SVG, future script) should be editable directly without navigating unrelated JSON or asset bytes. Source view is not the normal writing experience. A text editor may be Obsidian-like live Markdown, a formatting-toolbar-driven rich editor that preserves Markdown, or a simpler source/rendered toggle initially; exact implementation is open. Prefer straightforward working behaviour over an elaborate editor for Prototype 01.
+In Edit, the text module lets the user type directly into styled headings, paragraphs and lists. Its toolbar can apply supported formatting to the text in place. The module commits these edits back to its Markdown payload. The editor implementation and handling of Markdown syntax beyond the initial formatting set remain open.
+
+Source editing is an explicit operation. Parse and validate changes before applying them, and preserve the last valid state if they fail. A native payload such as Markdown or SVG is accessible directly without navigating unrelated JSON or asset bytes.
 
 ### 5.2 Presentation is a capability, not a separate document kind
 
@@ -826,7 +828,7 @@ Record actual open (read/parse/render), save (serialization/write), representati
 
 ### 13.3 Reliability, accessibility and security
 
-Validation must be explicit: unique IDs, permitted container children, valid supported layout/extent values, sane geometry, reference integrity, module payloads, resource availability and safe source encoding. Invalid edits must not silently overwrite the last valid state. Unknown content should be preserved even if it cannot yet be rendered; unsupported critical structures can be refused with diagnostics. Derived presentation cannot substitute for missing authoritative source. Report partial results and limitations, not fake success.
+Check unique IDs, permitted container children, supported layout and extent values, geometry, reference structure, module payloads and safe source encoding. Invalid edits must not silently overwrite the last valid state. When an image's bytes are unavailable, keep its block and reference and render a placeholder. The rest of the document remains editable and saveable. Preserve unknown content even if it cannot yet be rendered. Report unsupported critical structures with a diagnostic. Derived presentation cannot substitute for missing authoritative source.
 
 Use meaningful semantic HTML for text, alt text, reading order and keyboard interactions where possible. Visual stacking order is not automatically accessible reading order. Keep source and viewer execution inert or isolated as appropriate; avoid executing imported SVG/script and making unrestricted filesystem/network calls. Do not claim a fully hardened parser or sandbox without testing. Consider large payload limits and resource exhaustion as the system evolves.
 
@@ -846,7 +848,7 @@ This register is a concise index of the decisions above. It is not an implementa
 | E04 | Single root container; all compositional objects blocks; only containers have compositional children; atomic modules may own rich internal structures. |
 | E05 | Independent extent on X/Y, layout, sizing, placement, structural/draw order and view; nested layouts and overlap; preserve content/IDs through conversions. |
 | E06 | Modules own their content, internal UI and presentation; core owns composition/common services; registries rather than inter-module graph or messaging. |
-| E07 | Live visual document, source access and preview; static presentation by default, optional module-defined interactivity without write-back. |
+| E07 | Edit, Source and Preview views. Edit allows direct manipulation of the rendered document, including typing into styled text. Static presentation by default, with optional module-defined interactivity without write-back. |
 | E08 | Persistent composition/content modes; entirely contextual tools, common toolbar/properties/module panel/commands. |
 | E09 | One chronological document history; meaningful module transactions, separate transient state, avoid broad unrelated rerenders. |
 | E10 | One preset configuration structure: app library, saved document snapshot, active editable configuration; opening activates document preset; explicit save destinations and creation choices. |
@@ -869,7 +871,7 @@ This register is a concise index of the decisions above. It is not an implementa
 | Spatial semantics | CSS px logical units preferred; determine axis sizing dependencies, units, grid convention/track flexibility, aspect ratios, clipping, negative coordinates, proportional scale versus reflow. |
 | Conversion and interaction | Deterministic spatial-to-flow order; how to retain placement histories, reparent geometry, handle covered blocks, nested multi-selection, resize behaviour and snapping. |
 | Module interface | Small registry contract; exact lifecycle, properties/commands declarations, transaction payloads, render/update mechanism and preview reuse still open. |
-| Text | Markdown authoritative preferred; live Markdown versus formatting toolbar/source toggle, rich-text losslessness and editor library not settled. |
+| Text | Direct styled editing with Markdown as the initial source. Editor library, supported syntax beyond the initial set and fidelity when switching between Source and Edit remain open. |
 | Graphics/raster | SVG or native scene + derived SVG; raster encoding and efficient binary history; how internal view interacts with outer view; exact capabilities after module-specific design. |
 | History | One timeline agreed; snapshots/patches/inverse commands, gesture coalescing, memory budget and persistence open. |
 | Presets | Shared configuration model agreed; exact schema, general settings precedence, tool defaults, preset editing UI and template behaviour open. |
