@@ -6,10 +6,12 @@ const fileTypes = [...formats].map(([name, format]) => ({
 }));
 
 export async function pickDocument() {
-  if (typeof window.showOpenFilePicker === "function") {
-    const [handle] = await window.showOpenFilePicker({ types: fileTypes, multiple: false });
-    return { file: await handle.getFile(), handle };
-  }
+  if (typeof window.showOpenFilePicker !== "function") return importDocument();
+  const [handle] = await window.showOpenFilePicker({ types: fileTypes, multiple: false });
+  return { file: await handle.getFile(), handle };
+}
+
+export function importDocument() {
   return new Promise(resolve => {
     const input = document.createElement("input");
     input.type = "file";

@@ -2,7 +2,7 @@ import "./app.css";
 import "./setup.js";
 import { contentBlocks, contentModules, DocumentHistory, emptyNote } from "./document.js";
 import { formatForFile, formats } from "./formats.js";
-import { pickDocument, saveDocument } from "./local-files.js";
+import { importDocument, pickDocument, saveDocument } from "./local-files.js";
 import { showPaper } from "./presentation.js";
 
 const byId = id => document.getElementById(id);
@@ -11,7 +11,10 @@ const notice = byId("notice");
 const viewButtons = [...document.querySelectorAll("[data-view]")];
 const moduleTools = byId("module-tools");
 const saveOptions = byId("save-options");
+const importButton = byId("import-file");
 const editors = new Map();
+
+importButton.hidden = typeof window.showOpenFilePicker !== "function";
 
 let history = new DocumentHistory(emptyNote(), true);
 let currentView = "edit";
@@ -42,7 +45,7 @@ function updateStatus() {
   ].filter(Boolean).join(" · ");
   byId("undo").disabled = !history.canUndo || hasDraft();
   byId("redo").disabled = !history.canRedo || hasDraft();
-  for (const id of ["open", "save", "save-as"]) byId(id).disabled = busy;
+  for (const id of ["open", "import-file", "save", "save-as"]) byId(id).disabled = busy;
 }
 
 function activate(id) {
@@ -194,9 +197,19 @@ async function fileOperation(operation, action) {
   }
 }
 
-function open() {
+function open(pick) {
   return fileOperation("Open", async () => {
-    const result = await pickDocument();
+    let result;
+    try {
+      result = await pick();
+    } catch (error) {
+      if (pick === pickDocument && !importButton.hidden
+          && ["NotAllowedError", "SecurityError"].includes(error.name)) {
+        report("The browser blocked Open. Choose Import file… and select the note again.", true);
+        return;
+      }
+      throw error;
+    }
     if (!result?.file) {
       report("Open canceled.");
       return;
@@ -242,7 +255,8 @@ function save(formatName) {
   });
 }
 
-byId("open").addEventListener("click", open);
+byId("open").addEventListener("click", () => open(pickDocument));
+importButton.addEventListener("click", () => open(importDocument));
 byId("save").addEventListener("click", () => save());
 byId("save-as").addEventListener("click", () => {
   saveOptions.returnValue = "";

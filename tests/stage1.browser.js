@@ -11,9 +11,9 @@ async page => {
   const fixture = "public/demos/workshop-follow-up";
   const generatedSource = /(<script id="document-source" type="application\/json">\s*)([\s\S]*?)(\s*<\/script>)/;
 
-  async function importFile(file, discard = true) {
+  async function importFile(file, discard = true, picker = "Open") {
     await page.evaluate(answer => { window.penbookConfirmAnswer = answer; }, discard);
-    await button("Open").click();
+    await button(picker).click();
     await page.locator("#penbook-test-input").setInputFiles(file);
     await page.waitForFunction(() => !document.getElementById("open").disabled);
   }
@@ -246,7 +246,7 @@ async page => {
     window.showOpenFilePicker = async () => { throw new DOMException("Permission denied", "NotAllowedError"); };
   });
   await button("Open").click();
-  check((await status()).includes("Open failed. Permission denied") && await summary.locator("h2").textContent() === unchanged,
+  check((await status()).includes("Choose Import file") && await summary.locator("h2").textContent() === unchanged,
     "A denied open leaves the last valid document in place");
 
   await page.evaluate(() => {
@@ -280,6 +280,30 @@ async page => {
   check((await fileState()) === "saved-workshop.html · Saved"
     && (await sandboxFileText()).includes(unchanged + " saved"),
     "Save reuses the destination handle and writes the new snapshot");
+
+  await summary.locator("h2").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" unsaved");
+  const pendingEdit = await summary.locator("h2").textContent();
+  await page.evaluate(() => {
+    window.showOpenFilePicker = async () => [{
+      async getFile() { throw new DOMException("The request is not allowed by the user agent or the platform.", "NotAllowedError"); },
+    }];
+  });
+  await button("Open").click();
+  await waitForFileAction();
+  check((await status()).includes("Choose Import file") && (await fileState()).includes("Unsaved changes")
+    && await summary.locator("h2").textContent() === pendingEdit,
+    "A denied getFile after selection offers Import and preserves unsaved edits");
+  await button("Import file…").click();
+  await page.locator("#penbook-test-input").dispatchEvent("cancel");
+  await waitForFileAction();
+  check((await status()).includes("Open canceled") && await summary.locator("h2").textContent() === pendingEdit,
+    "Canceling Import preserves the open note");
+  await importFile(downloads + "workshop-edited.html", true, "Import file…");
+  check(await summary.locator("h2").textContent() === "Workshop follow-up draft"
+    && await summary.locator("strong").textContent() === "Send",
+    "Import reads a real local note even when Chromium denies the Open handle");
 
   return {
     browser: page.context().browser().version(),
