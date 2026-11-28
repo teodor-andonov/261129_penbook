@@ -7,7 +7,7 @@ Stage 1 is a local editor for small Markdown notes. Use desktop Chromium with No
 
 Open the localhost URL printed by Vite. Select **Open** and choose [workshop-follow-up.html](public/demos/workshop-follow-up.html) or the equivalent [JSON note](public/demos/workshop-follow-up.json).
 
-If the browser blocks **Open**, choose **Import file…** and select the note again. Use **Save as…** to choose where to save the imported note.
+If the browser blocks access to a file handle, **Open** switches to the standard file picker for the rest of the page session. If the browser requires a fresh click, choose **Open** again. The first **Save** after opening this way asks where to save the note.
 
 1. Click at the end of the heading in **Edit** and type “ draft”. Choose **Heading 2**, then undo and redo with Ctrl+Z and Ctrl+Shift+Z.
 2. Select “Send” in the first paragraph and choose **Bold**. Open **Source** to see the heading marker and `**Send**`. Use **Preview** to read the note.
