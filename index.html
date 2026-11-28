@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Penbook</title>
+</head>
+<body>
+  <header class="app-bar">
+    <div class="identity">
+      <span class="brand">Penbook</span>
+      <span id="document-title"></span>
+    </div>
+    <div class="file-tools" role="group" aria-label="File">
+      <button id="open">Open</button>
+      <button id="save">Save</button>
+      <button id="save-as">Save as…</button>
+    </div>
+    <nav class="view-tools" aria-label="Document view">
+      <button data-view="edit">Edit</button>
+      <button data-view="source">Source</button>
+      <button data-view="preview">Preview</button>
+    </nav>
+  </header>
+  <div class="command-bar" id="command-bar">
+    <div class="history-tools" role="group" aria-label="History">
+      <button id="undo">Undo</button>
+      <button id="redo">Redo</button>
+    </div>
+    <div class="module-tools" id="module-tools" role="group" aria-label="Text formatting"></div>
+  </div>
+  <main id="workspace"></main>
+  <footer class="app-status">
+    <span id="file-state"></span>
+    <span id="notice" role="status"></span>
+  </footer>
+  <dialog id="save-options" aria-labelledby="save-title">
+    <h2 id="save-title">Save as</h2>
+    <form method="dialog">
+      <button value="html">HTML</button>
+      <button value="json">JSON</button>
+      <button value="cancel">Cancel</button>
+    </form>
+  </dialog>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
