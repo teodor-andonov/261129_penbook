@@ -5,6 +5,8 @@ Stage 1 is a local editor for small Markdown notes. Use desktop Chromium with No
     npm ci
     npm run dev
 
+http://127.0.0.1:5173/
+
 Open the localhost URL printed by Vite. Select **Open** and choose [workshop-follow-up.html](public/demos/workshop-follow-up.html) or the equivalent [JSON note](public/demos/workshop-follow-up.json).
 
 1. Click at the end of the heading in **Edit** and type “ draft”. Choose **Heading 2**, then undo and redo with Ctrl+Z and Ctrl+Shift+Z.
