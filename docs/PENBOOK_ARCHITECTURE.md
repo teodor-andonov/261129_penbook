@@ -2,7 +2,7 @@
 
 **Status:** Living founding specification · 28 November 2026  
 **Development phase:** Exploratory; not a stable file format or production release  
-**Companions:** [Vision](PENBOOK_VISION.md) · [Prototype 01](PENBOOK_PROTOTYPE_01.md) · [Agent guidance](AGENTS.md)
+**Companions:** [Vision](PENBOOK_VISION.md) · [Prototype 01](PENBOOK_PROTOTYPE_01.md) · [Agent guidance](../AGENTS.md)
 
 ## 0. Reading and maintaining this document
 

@@ -1,7 +1,7 @@
 # Penbook — Vision
 
 **Status:** Founding product vision · 28 November 2026  
-**Companion documents:** [Architecture](PENBOOK_ARCHITECTURE.md) · [Prototype 01](PENBOOK_PROTOTYPE_01.md) · [Agent guidance](AGENTS.md)
+**Companion documents:** [Architecture](PENBOOK_ARCHITECTURE.md) · [Prototype 01](PENBOOK_PROTOTYPE_01.md) · [Agent guidance](../AGENTS.md)
 
 > A personal creative environment in which writing, drawing, collecting, thinking, composing and communicating are different ways of working with the same material.
 

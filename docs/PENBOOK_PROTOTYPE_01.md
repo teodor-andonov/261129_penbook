@@ -2,7 +2,7 @@
 
 **Status:** Implementation brief · 28 November 2026  
 **Development phase:** Experimental / disposable documents  
-**Companion documents:** [Vision](PENBOOK_VISION.md) · [Architecture](PENBOOK_ARCHITECTURE.md) · [Agent guidance](AGENTS.md)
+**Companion documents:** [Vision](PENBOOK_VISION.md) · [Architecture](PENBOOK_ARCHITECTURE.md) · [Agent guidance](../AGENTS.md)
 
 ## 1. Purpose and scope authority
 
