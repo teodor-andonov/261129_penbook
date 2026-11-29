@@ -1,12 +1,12 @@
 # Penbook UI and UX cycle
 
-Make Penbook comfortable to use for everyday editing. Start with arranging a board or sheet. Keep the document in view and make the next action easy to find.
+Make the whole Penbook editor feel like one tool, from opening a file to working on the document and saving it. Give actions visible results, keep the document in view, and make it easy to recover your place. Use boards and sheets to test the hardest interactions early, and design notes, notebooks, mixed layouts, and the surrounding tools as part of the same cycle.
 
 ## In scope
 
-- Redesign the desktop editor around the document, with clear editing modes, a place for file actions, and visible commands for the current task.
+- Redesign the whole desktop app, including startup, file and folder workflows, the editing surface, navigation, side panels, tools, presets, Source, Preview, status and feedback.
 - Use clean greyscale with one accent colour and a dark app theme. The document follows its own settings in either theme.
-- Design the board and sheet workflow first. Use the workshop note and the paged notebook to check that the shared interface also supports continuous writing and page navigation.
+- Deliver the finished app in the new public GitHub repository `teodor-andonov/261129_penbook`, push the completed work, and verify a live deployment.
 
 The [Prototype 01 audit](261129_prototype_01_audit.md) records the baseline and the [acceptance brief](PENBOOK_PROTOTYPE_01.md#11-acceptance-and-verification) defines the existing workflows to preserve.
 
@@ -33,16 +33,33 @@ Place **Blocks** on the left and **Properties** on the right, with the document 
 [ Blocks ] [                    Document                    ] [ Properties ]
 ```
 
+## How the whole app should work
+
+| Workflow | Proposed experience |
+| --- | --- |
+| Start and switch files | A new document makes the first action obvious. New, Open, demos and the local workspace are easy to find. The user can tell what is open, where it came from, and whether changes are saved. |
+| Write and edit content | Click into text in Content mode and continue directly across blocks. Formatting follows the text selection. Image replacement and SVG tools appear when those blocks are active. |
+| Arrange and nest blocks | Add, select, move, resize, duplicate and reorder with visible feedback. Reach covered and nested blocks through Blocks. Use Properties for exact placement and sizing. Distinguish reading order from stacking where they differ. |
+| Navigate | Provide clear pan, zoom and fit controls for boards, scroll for notes, and page navigation for notebooks. Preserve the view and selection as far as the next action allows. |
+| Use commands and presets | Keep related tools in familiar places across document types. Make the same available actions discoverable through labelled controls and command search. Make it clear when a preset is temporary, saved with the document, or saved in the app. |
+| Inspect and share | Source and Preview are easy to enter and leave. Source errors keep the last valid document available, and returning to Edit restores the working context. Preview and saved output show the document appearance. |
+| Save and recover | Save, Save As, and import and download fallback make their result clear. Show unsaved changes, useful error messages, and a way forward after a denied permission or failed write. Undo and redo span text and layout. |
+
 ## Proposed work
 
-1. **Build the workspace around the document.** Put file and save actions in one place, label Content and Composition together, and give zoom and page controls a consistent location. Add independently collapsible panels and the light and dark app colours. Check the layout on a typical laptop viewport with both panels open and with each one collapsed.
-2. **Make the common board and sheet actions easy to find.** Put Add block and other common actions in the Composition toolbar. Show formatting or media actions when relevant in Content. Keep the selected block, camera and keyboard focus coherent when switching modes or editing properties. Use shared actions for shortcuts, the toolbar and command search. Walk through placing a photo and editing the neighbouring caption on the moodboard, then use Blocks to select a covered image and change its grid span on the architectural sheet.
-3. **Check the rest of the editor.** Write and format a workshop note, add a notebook page, and navigate away and back without losing the place. Check that open, save, save as, undo and redo still work in the new interface. Rerun the existing model and browser workflows, including offline loading. Compare Edit, Preview, and saved HTML in both themes using a light sheet and a sheet with a custom background.
+1. **Design the shared workspace.** Establish one visual system and layout for the shell, editor, side panels, toolbars, menus, dialogs, empty states and feedback. Walk through the full journey from opening a document to saving it across the existing demos.
+2. **Build the workflows on that layout.** Put file actions in one predictable place, Content and Composition together, and view controls where they are easy to reach. Use shared actions for shortcuts, the toolbar and command search. Fix selection and keyboard focus when the tree or inspector updates. Keep page and zoom context across modes where possible.
+3. **Test and refine across the whole app.** Walk through all five demos using mouse and keyboard on typical laptop and desktop widths. Check the most common and most complex tasks in each, including file and folder handling, Source and Preview, undo and redo, narrow viewports, and both themes. Check empty states, save errors, and offline loading. Rerun the existing model and browser checks and fix usability issues found in the walkthroughs.
+4. **Publish the finished build.** Check what will be pushed, create the public `teodor-andonov/261129_penbook` repository, and push the completed branch. Use GitHub Pages via Actions to build the app and publish its static output. Verify the project URL in Chrome, including demo assets, saving and reopening a local copy, and an offline reload after the app has cached. Share the repository and deployed URL. [GitHub Pages publishing guidance](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
-The shell owns theme, panel visibility, focus and tool placement. Keep document rendering, layout rules, undo history and file handling on their existing paths. The plan uses the current document appearance settings and defaults.
+The shell owns theme, panel visibility, focus and tool placement. Reuse the existing document renderer, layout rules, history and file adapters. Penbook remains a local file editor when served from the web.
 
-## Ready to review
+## Acceptance
 
-A first usability pass succeeds when someone can complete the moodboard and sheet walkthroughs without instructions, find the current mode at a glance, and keep their place when changing modes or collapsing a panel. Use the note and notebook to look for regressions in writing.
+A first usability pass succeeds when someone can open a demo, make a meaningful edit and save or export it without written instructions. On a board they can add and position a photo, then edit the nearby caption. On a sheet they can find the covered image and adjust its grid span. In a note and notebook they can type, format, navigate and return to their place. In a mixed layout they can reach a nested block and move or edit it without losing context.
 
-No open design choices are required to review the brief. Exact colours, spacing and panel widths can be chosen while implementing and checked against the greyscale direction.
+The release is complete when the repository and live URL are available, the deployed app has passed the hosted checks, and the model and browser checks are recorded with any remaining limits.
+
+## Release dependency
+
+The GitHub CLI was signed out during planning. At release, verify write access to the account before creating the repository, pushing the branch and configuring Pages.
