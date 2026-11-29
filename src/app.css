@@ -4,39 +4,39 @@
 :root {
   color-scheme: light;
   --surface: #fff;
-  --surface-quiet: #f7f7f8;
-  --canvas: #ebebee;
-  --hover: #eeeef1;
-  --line: #dddde2;
-  --text: #202027;
-  --muted: #61616d;
-  --accent: #4541c7;
+  --surface-quiet: #f7f7f7;
+  --canvas: #ebebeb;
+  --hover: #eeeeee;
+  --line: #dddddd;
+  --text: #202020;
+  --muted: #626262;
+  --accent: #4b4b4b;
   --accent-foreground: #fff;
-  --accent-soft: #eae9fb;
-  --accent-text: #3733a5;
-  --grid-dot: #c9c9d1;
-  --shadow: #14141d21;
+  --accent-soft: #eaeaea;
+  --accent-text: #3c3c3c;
+  --grid-dot: #cacaca;
+  --shadow: #15151521;
   color: var(--text);
   background: var(--canvas);
-  font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+  font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
   font-synthesis: none;
   accent-color: var(--accent);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --surface: #252529;
-  --surface-quiet: #1e1e22;
-  --canvas: #17171b;
-  --hover: #33333a;
-  --line: #393940;
-  --text: #f2f2f5;
-  --muted: #b1b1bd;
-  --accent: #b4b0ff;
-  --accent-foreground: #1b1643;
-  --accent-soft: #343053;
-  --accent-text: #d4d1ff;
-  --grid-dot: #36363e;
+  --surface: #252525;
+  --surface-quiet: #1e1e1e;
+  --canvas: #171717;
+  --hover: #333333;
+  --line: #393939;
+  --text: #f2f2f2;
+  --muted: #b2b2b2;
+  --accent: #b6b6b6;
+  --accent-foreground: #1a1a1a;
+  --accent-soft: #333333;
+  --accent-text: #d5d5d5;
+  --grid-dot: #373737;
   --shadow: #0006;
 }
 
@@ -46,16 +46,16 @@ body {
   margin: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   height: 100dvh;
 }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button {
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
-  padding: 6px 10px;
+  padding: 4px 8px; min-height: 28px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -70,7 +70,7 @@ button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accen
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 select, input:not([type="checkbox"]), textarea {
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface);
   padding: 6px 8px;
   box-sizing: border-box;
@@ -83,8 +83,8 @@ button kbd { margin-inline-start: 4px; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-  padding: 8px 16px;
+  gap: 4px 8px;
+  padding: 4px 8px;
   min-width: 0;
   background: var(--surface);
 }
@@ -148,7 +148,7 @@ button kbd { margin-inline-start: 4px; }
 .module-tools button, .composition-tools button, .composition-tools select { padding-block: 4px; }
 .composition-tools .toolbar-spacer { margin-inline: 3px; border-inline-start: 1px solid var(--line); height: 20px; }
 
-.work-area { grid-row: 4; display: flex; position: relative; isolation: isolate; min-height: 0; min-width: 0; }
+.work-area { grid-row: 3; display: flex; position: relative; isolation: isolate; min-height: 0; min-width: 0; }
 #workspace {
   flex: 1;
   min-width: 0;
@@ -164,14 +164,7 @@ button kbd { margin-inline-start: 4px; }
   touch-action: none;
 }
 #workspace .paper { box-shadow: 0 1px 3px var(--shadow), 0 10px 30px var(--shadow); }
-#workspace .paper.freeform:empty::after {
-  content: "Choose a block type, then Add block.";
-  display: block;
-  width: max-content;
-  color: var(--muted);
-  font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
-  pointer-events: none;
-}
+
 .paper .ProseMirror { outline: none; min-height: 1.62em; overflow-wrap: inherit; white-space: inherit; }
 .paper .ProseMirror a { cursor: text; }
 .paper .ProseMirror > p:only-child:has(> br.ProseMirror-trailingBreak:only-child) { position: relative; }
@@ -287,12 +280,12 @@ dialog {
   box-shadow: 0 14px 55px var(--shadow);
 }
 dialog h2 { margin: 0 0 10px; font-size: 19px; letter-spacing: -.025em; }
-dialog::backdrop { background: #10101875; }
+dialog::backdrop { background: #11111175; }
 .dialog-help { color: var(--muted); margin: 0 0 14px; }
-.dialog-feedback { margin: 10px 0; padding: 8px 10px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-text); }
+.dialog-feedback { margin: 10px 0; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-text); }
 .dialog-feedback[data-error="true"] { font-weight: 650; }
 dialog > label, dialog form > label { display: grid; gap: 4px; margin-block: 10px; }
-dialog fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 12px 0; }
+dialog fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 12px 0; }
 dialog fieldset label { display: inline-flex; gap: 4px; align-items: center; margin: 3px 8px 3px 0; }
 #command-search { width: 100%; }
 #command-results { display: grid; gap: 4px; max-height: 50vh; overflow: auto; margin-block-start: 8px; }
@@ -325,3 +318,23 @@ dialog fieldset label { display: inline-flex; gap: 4px; align-items: center; mar
 @media (pointer: coarse) {
   .app-bar button, .command-bar button, .context-bar button, .panel-header button { min-height: 38px; }
 }
+
+.workspace-header { display: flex; flex-wrap: wrap; background: var(--surface); border-bottom: 1px solid var(--line); }
+.workspace-header > * { flex: 1 1 auto; margin: 0; border: 0; min-height: 36px; }
+.identity { flex-basis: 120px; }
+.brand { font-size: 14px; }
+.brand-mark { width: 17px; height: 17px; }
+.brand-mark::after { inset: 4px; }
+.icon-button { display: inline-grid; place-items: center; min-width: 30px; padding: 3px; }
+.icon-button svg { width: 16px; height: 16px; }
+.context-bar { min-height: 30px; }
+.work-area { gap: 5px; padding: 5px; background: var(--canvas); }
+#workspace, .side-panel { border: 1px solid var(--line); border-radius: 10px; }
+.side-panel { flex-basis: var(--panel-width, clamp(175px, 17vw, 235px)); position: relative; }
+#properties { flex-basis: var(--panel-width, clamp(195px, 19vw, 260px)); border: 1px solid var(--line); }
+.panel-header { padding: 3px 7px 3px 10px; }
+.panel-grip { position: sticky; float: inline-end; top: 38px; width: 7px; height: calc(100% - 38px); z-index: 3; cursor: ew-resize; touch-action: none; }
+#properties .panel-grip { float: inline-start; }
+.panel-grip:hover, .panel-grip:focus-visible { background: var(--line); }
+:root[data-focus-workspace] .workspace-header :is(.file-tools,.command-bar,#commands,#preset-settings,#theme-toggle),
+:root[data-focus-workspace] .work-area .side-panel { display: none; }

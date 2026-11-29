@@ -92,19 +92,22 @@ export function bindPresetControls({ current, replace, create, save, report, com
 
 export function createCommands() {
   const entries = new Map();
-  function bind(id, button, run, { group, shortcut, label, available } = {}) {
+  function register(id, { run, group, shortcut, label, icon, available = () => true }) {
     const command = {
       run,
       group,
       shortcut,
-      label: label ?? button.textContent.trim(),
-      available: available ?? (() => !button.disabled && button.checkVisibility()),
+      label, icon, available,
     };
     entries.set(id, command);
-    button.addEventListener("click", run);
+    return command;
+  }
+  function bind(id, button, run, { label = button.getAttribute("aria-label") ?? button.textContent.trim(), available = () => !button.disabled, ...options } = {}) {
+    register(id, { ...options, label, available, run });
+    button.addEventListener("click", () => { if (available()) run(); });
   }
   return {
-    bind,
+    bind, register,
     clear(group) {
       for (const [id, command] of entries) {
         if (command.group === group) entries.delete(id);

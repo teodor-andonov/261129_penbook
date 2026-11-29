@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="./icons/penbook-192.png">
   <link rel="manifest" href="./app.webmanifest">
-  <meta name="theme-color" content="#f7f7f8">
+  <meta name="theme-color" content="#f7f7f7">
   <title>Penbook</title>
 </head>
 <body>
-  <header class="app-bar">
+  <div class="workspace-header"><header class="app-bar">
     <div class="identity">
       <span class="brand"><span class="brand-mark" aria-hidden="true"></span>Penbook</span>
       <span id="document-title" aria-label="Document title"></span>
@@ -24,6 +24,7 @@
     <div class="app-tools" role="group" aria-label="App settings and commands">
       <button id="preset-settings">Presets</button>
       <button id="commands" title="Search commands (Ctrl or Command + K)">Commands <kbd aria-hidden="true">Ctrl K</kbd></button>
+      <button id="focus-workspace">Distraction-free mode</button>
       <button id="theme-toggle" title="Switch app appearance">Dark theme</button>
     </div>
   </header>
@@ -45,6 +46,7 @@
       <button id="toggle-blocks" aria-controls="hierarchy-panel" aria-expanded="false">Blocks</button>
       <button id="toggle-properties" aria-controls="properties" aria-expanded="false">Properties</button>
     </div>
+  </div>
   </div>
   <div class="context-bar" id="context-bar">
     <div id="composition-tools" class="composition-tools" role="group" aria-label="Composition actions" hidden></div>

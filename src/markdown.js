@@ -159,6 +159,7 @@ export const markdownModule = {
         editor.updateState(createState(markdown));
         refreshTools();
       },
+      focus: () => editor.focus(),
       destroy: () => editor.destroy(),
     };
   },

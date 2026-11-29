@@ -1,3 +1,4 @@
+import { installWorkspaceChrome } from "./workspace-chrome.js";
 import "./app.css";
 import "./setup.js";
 import { version } from "../package.json";
@@ -53,7 +54,7 @@ function showTheme() {
   catch { /* Theme still follows the device when settings are unavailable. */ }
   const dark = themeOverride ?? (saved ? saved === "dark" : systemDark.matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelector('meta[name="theme-color"]').content = dark ? "#252529" : "#f7f7f8";
+  document.querySelector('meta[name="theme-color"]').content = dark ? "#252525" : "#f7f7f7";
   byId("theme-toggle").textContent = dark ? "Light theme" : "Dark theme";
 }
 
@@ -562,6 +563,7 @@ function loadDocument(data, file) {
   workspace.scrollTo(0, 0);
   renderView();
   if (spatialView === "canvas") fitCamera(true);
+  if (!file && editingMode === "content") editors.get(activeId)?.focus?.();
 }
 
 function changePage(delta) {
@@ -858,4 +860,6 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
     .catch(() => { byId("offline-state").textContent = "Offline setup unavailable"; });
 }
 
+installWorkspaceChrome(commands);
 renderView();
+editors.get(activeId)?.focus?.();
