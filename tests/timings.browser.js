@@ -50,6 +50,27 @@ async page => {
         renderAndLayoutMs: round(startEncode - startRender), encodeMs: round(end - startEncode),
         layoutChangeMs, encodedBytes: new TextEncoder().encode(encoded).byteLength });
     }
+    const { assetHeavy } = await import("/tests/fixtures.js");
+    const heavy = assetHeavy();
+    const start = performance.now();
+    const encoded = formats.get("html").encode(heavy);
+    const encodedAt = performance.now();
+    const decoded = formats.get("html").decode(encoded);
+    const decodedAt = performance.now();
+    const history = new DocumentHistory(decoded);
+    const historyAt = performance.now();
+    history.commit(data => { data.title += " updated"; });
+    const snapshotAt = performance.now();
+    const surface = createPaperRenderer();
+    const paper = surface.render(history.current);
+    document.body.append(paper);
+    await Promise.all([...paper.querySelectorAll("img")].map(img => img.decode()));
+    const renderedAt = performance.now();
+    surface.destroy();
+    paper.remove();
+    result.push({ name: "asset-heavy sheet", encodedBytes: new TextEncoder().encode(encoded).byteLength,
+      encodeMs: round(encodedAt - start), parseMs: round(decodedAt - encodedAt),
+      historyInitializationMs: round(historyAt - decodedAt), snapshotCommitMs: round(snapshotAt - historyAt), renderLayoutImageDecodeMs: round(renderedAt - snapshotAt) });
     return result;
   });
 }

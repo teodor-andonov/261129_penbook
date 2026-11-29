@@ -54,6 +54,7 @@
     <div class="spatial-tools" role="group" aria-label="Spatial view">
       <label>View <select id="spatial-view"><option value="scroll">Scroll</option><option value="canvas">Canvas</option><option value="paged">Paged</option></select></label>
       <span id="camera-tools" hidden>
+        <button id="canvas-pan" title="Pan the board (or drag with Alt held)" aria-pressed="false">Pan</button>
         <button id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-level"></output>
         <button id="zoom-in" aria-label="Zoom in">+</button><button id="fit-camera">Fit</button><button id="reset-camera" title="Reset position and zoom">Reset camera</button>
       </span>
@@ -71,11 +72,19 @@
         <div class="explorer-actions">
           <button id="choose-folder">Choose folder…</button>
           <button id="refresh-folder" hidden>Refresh</button>
+          <button id="restore-folder" hidden>Restore access</button>
+          <button id="forget-folder" hidden>Forget</button>
           <button id="save-to-folder" hidden>Save a copy here</button>
           <button id="import">Import…</button>
+          <button id="new-from-file">New from file…</button>
           <button id="download">Download…</button>
         </div>
-        <p id="folder-name">Choose a folder to work with local documents.</p>
+        <p id="folder-name"></p>
+        <div id="folder-filters" hidden>
+          <input id="folder-search" type="search" aria-label="Find a file" placeholder="Find a file">
+          <select id="folder-sort" aria-label="Sort files"><option value="asc">A–Z</option><option value="desc">Z–A</option></select>
+        </div>
+        <label class="autosave-setting"><input id="autosave" type="checkbox"> Autosave writable files</label>
         <div id="folder-files"></div>
       </section>
       <section><h3>Demos</h3><div id="demo-files"></div></section>
@@ -96,6 +105,17 @@
     <span id="mode-state"></span>
     <span id="notice" role="status"></span>
   </footer>
+  <dialog id="file-conflict" aria-labelledby="conflict-title">
+    <h2 id="conflict-title">File changed outside Penbook</h2>
+    <p id="conflict-file"></p>
+    <p data-dialog-feedback class="dialog-feedback" aria-live="polite" hidden></p>
+    <div class="dialog-actions">
+      <button id="conflict-copy">Save a copy…</button>
+      <button id="conflict-reload">Reload file</button>
+      <button id="conflict-overwrite">Overwrite file</button>
+      <button data-close>Keep editing</button>
+    </div>
+  </dialog>
   <dialog id="save-options" aria-labelledby="save-title">
     <h2 id="save-title">Save as</h2>
     <p class="dialog-help">HTML includes the editable document and a browser preview. JSON contains the document source.</p>
@@ -122,12 +142,14 @@
     <label>Editing mode <select id="preferred-mode"><option value="content">Content</option><option value="composition">Composition</option></select></label>
     <fieldset id="panel-settings"><legend>Show panels</legend></fieldset>
     <fieldset class="preset-defaults"><legend>New container defaults</legend>
+      <label>Width <input id="new-container-width" type="number" min="1" placeholder="Auto"></label>
+      <label>Height <input id="new-container-height" type="number" min="1" placeholder="Auto"></label>
       <label>Gap <input id="new-container-gap" type="number" min="0" placeholder="Default"></label>
       <label>Padding <input id="new-container-padding" type="number" min="0" placeholder="Default"></label>
     </fieldset>
     <label>App preset name <input id="app-preset-name"></label>
     <p class="dialog-feedback" aria-live="polite" data-dialog-feedback hidden></p>
-    <div class="dialog-actions"><button id="save-app-preset">Save to app</button><button id="save-document-preset">Save to document</button><button data-close>Done</button></div>
+    <div class="dialog-actions"><button id="save-app-preset">Save to app</button><button id="save-document-preset">Save to document</button><button id="capture-page-template">Use current page as template</button><button data-close>Done</button></div>
   </dialog>
   <dialog id="command-palette" aria-labelledby="command-palette-title">
     <h2 id="command-palette-title">Commands</h2>

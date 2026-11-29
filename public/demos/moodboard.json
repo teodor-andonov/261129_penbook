@@ -54,9 +54,14 @@
         "type": "image",
         "data": {
           "resource": "site-study",
-          "alt": "Layered hills at the study site",
-          "caption": "Same image, closer crop",
-          "fit": "contain"
+          "alt": "Close view of the ridge",
+          "caption": "The ridge at last light",
+          "fit": "cover",
+          "crop": {
+            "x": 74,
+            "y": 37,
+            "zoom": 1.65
+          }
         },
         "placement": {
           "free": {
@@ -69,13 +74,29 @@
         "label": "Approach detail"
       },
       {
-        "id": "board-swatches",
-        "kind": "content",
-        "type": "svg",
-        "data": {
-          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 82\"><rect width=\"60\" height=\"82\" fill=\"#688b7e\"/><rect x=\"60\" width=\"60\" height=\"82\" fill=\"#a2ae8a\"/><rect x=\"120\" width=\"60\" height=\"82\" fill=\"#e9c185\"/><rect x=\"180\" width=\"60\" height=\"82\" fill=\"#384e48\"/></svg>",
-          "fit": "fill"
-        },
+        "id": "swatch-tray",
+        "kind": "container",
+        "layout": "freeform",
+        "children": [
+          {
+            "id": "board-swatches",
+            "kind": "content",
+            "type": "svg",
+            "data": {
+              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 82\"><rect width=\"60\" height=\"82\" fill=\"#688b7e\"/><rect x=\"60\" width=\"60\" height=\"82\" fill=\"#a2ae8a\"/><rect x=\"120\" width=\"60\" height=\"82\" fill=\"#e9c185\"/><rect x=\"180\" width=\"60\" height=\"82\" fill=\"#384e48\"/></svg>",
+              "fit": "fill"
+            },
+            "placement": {
+              "free": {
+                "x": 0,
+                "y": 0,
+                "width": 240,
+                "height": 82
+              }
+            },
+            "label": "Swatches"
+          }
+        ],
         "placement": {
           "free": {
             "x": -90,
@@ -84,7 +105,7 @@
             "height": 82
           }
         },
-        "label": "Swatches",
+        "label": "Swatch tray",
         "z": 2
       },
       {

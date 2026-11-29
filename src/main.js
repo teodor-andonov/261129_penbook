@@ -6,9 +6,9 @@ import "./setup.js";
 import { version } from "../package.json";
 import { contentBlocks, contentModules, DocumentHistory, validateDocument } from "./document.js";
 import { formatForFile, formats } from "./formats.js";
-import { listDocuments, pickDocument, saveDocument } from "./local-files.js";
+import { FileConflict, fileRevision, listDocuments, pickDocument, rememberedFolder, saveDocument } from "./local-files.js";
 import { createPaperRenderer, framePaper, pageBlocks } from "./presentation.js";
-import { builtInPresets, configuredDocument, newPage } from "./presets.js";
+import { builtInPresets, configuredDocument, documentFromTemplate, newPage } from "./presets.js";
 import { bindPresetControls, bindCommandPalette, createCommands } from "./workspace-controls.js";
 import { locate } from "./blocks.js";
 import { bindImageTransfer } from "./visual-modules.js";
@@ -21,6 +21,7 @@ const viewButtons = [...document.querySelectorAll("[data-view]")];
 const moduleTools = byId("module-tools");
 const saveOptions = byId("save-options");
 const editors = new Map();
+const editorSelections = new Map();
 const paperRenderer = createPaperRenderer();
 const commands = createCommands();
 const buildCommit = import.meta.env.VITE_BUILD_COMMIT?.slice(0, 7);
@@ -41,12 +42,21 @@ let editingMode = "content";
 let spatialView = "scroll";
 let selectedIds = [];
 let placeType;
+let panTool = false;
 const camera = { x: 0, y: 0, zoom: 1, page: 0 };
 let source = null;
 let destination;
 let busy = false;
 let explorerOpen = false;
 let directory;
+let lastFolder;
+let folderHandles = [];
+let autosave = readAutosave();
+let pendingSave;
+let scheduledSnapshot;
+let autoTimer;
+let autoFailed = false;
+let conflict;
 let saveTarget;
 let visibleModuleControls = [];
 
@@ -139,15 +149,19 @@ function updateStatus() {
     destination?.filename ?? "No file selected",
     history.dirty ? "Unsaved changes" : destination ? "Saved" : "",
     hasDraft() ? "Unapplied source" : "",
+    pendingSave ? "Saving…" : conflict ? "File changed"
+      : autosave && destination?.handle && history.dirty && !autoFailed ? "Autosave pending" : "",
+
   ].filter(Boolean).join(" · ");
   byId("file-state").dataset.dirty = history.dirty || hasDraft();
   updateNavigationStatus();
   byId("undo").disabled = !history.canUndo || hasDraft();
   byId("redo").disabled = !history.canRedo || hasDraft();
-  for (const id of ["new", "open", "save", "save-as", "choose-folder", "refresh-folder", "save-to-folder", "import", "download"]) {
+  for (const id of ["new", "new-from-file", "open", "save", "save-as", "choose-folder", "refresh-folder", "restore-folder", "forget-folder", "save-to-folder", "import", "download"]) {
     byId(id).disabled = busy;
   }
   for (const button of byId("explorer").querySelectorAll("[data-open-file]")) button.disabled = busy;
+  scheduleAutosave();
 }
 
 function refreshModuleTools() {
@@ -330,6 +344,7 @@ function renderView() {
   byId("previous-page").disabled = camera.page === 0;
   byId("next-page").disabled = camera.page >= pages.length - 1;
   byId("add-page").hidden = currentView !== "edit";
+  byId("capture-page-template").disabled = !pages.length;
   byId("page-number").textContent = pages.length ? (camera.page + 1) + " / " + pages.length : "No fixed pages";
   if (currentView === "source") {
     paperRenderer.destroy();
@@ -339,6 +354,8 @@ function renderView() {
     const paper = paperRenderer.render(history.current, contentMode ? (host, block, module) => {
       const editor = module.mountEditor(host, block.data, {
         resources: () => history.current.resources ?? {},
+        selection: editorSelections.get(block.id),
+        rememberSelection: selection => editorSelections.set(block.id, selection),
         update: change => changeBlock(block.id, change),
         report,
         editSource: () => switchView("source", block.id),
@@ -373,6 +390,12 @@ function renderView() {
   }
   workspace.scrollTo(scroll.x, scroll.y);
   updateStatus();
+}
+
+function setPan(active) {
+  panTool = active;
+  workspace.toggleAttribute("data-pan-tool", active);
+  byId("canvas-pan").setAttribute("aria-pressed", active);
 }
 
 function updateCamera() {
@@ -510,7 +533,7 @@ async function fileOperation(operation, action) {
   busy = true;
   updateStatus();
   try {
-    await action();
+    return await action();
   } catch (error) {
     if (error.name === "AbortError") report(operation + " canceled.");
     else report(operation + " failed. " + error.message, true);
@@ -520,22 +543,142 @@ async function fileOperation(operation, action) {
   }
 }
 
-async function openFile(file, handle) {
-  const format = formatForFile(file.name);
-  const data = format.decode(await file.text());
-  if ((history.dirty || hasDraft()) && !window.confirm("Discard your unsaved changes and open this file?")) {
-    report("Open canceled.");
+function readAutosave() {
+  try { return localStorage.getItem("penbook.autosave") === "true"; }
+  catch { return false; }
+}
+
+function stopAutosaveTimer() {
+  clearTimeout(autoTimer);
+  autoTimer = undefined;
+  scheduledSnapshot = undefined;
+}
+
+function scheduleAutosave() {
+  if (!autosave || !destination?.handle || !history.dirty || hasDraft() || busy || pendingSave || conflict || autoFailed) {
+    stopAutosaveTimer();
     return;
   }
-  loadDocument(data, { handle, filename: file.name, format });
+  if (scheduledSnapshot === history.current) return;
+  stopAutosaveTimer();
+  scheduledSnapshot = history.current;
+  autoTimer = setTimeout(async () => {
+    stopAutosaveTimer();
+    if (busy || !autosave || hasDraft() || !history.dirty) return;
+    try { await saveInPlace({ background: true }); }
+    catch (error) { handleWriteError(error, destination); }
+    updateStatus();
+  }, 900);
+}
+
+function handleWriteError(error, target) {
+  autoFailed = true;
+  if (error instanceof FileConflict && target) {
+    conflict = { owner: history, target, revision: error.revision };
+    byId("conflict-file").textContent = target.filename;
+    byId("conflict-reload").disabled = error.revision === null;
+    const dialog = byId("file-conflict");
+    if (!dialog.open && !document.querySelector("dialog[open]")) dialog.showModal();
+    report(target.filename + " changed outside Penbook. Resolve the conflict before saving.", true);
+  } else report("Save failed. " + error.message, true);
+}
+
+function writeSnapshot(options, beforeWrite) {
+  const owner = history;
+  const snapshot = owner.current;
+  const promise = (async () => {
+    if (beforeWrite) await beforeWrite();
+    const saved = await saveDocument(snapshot, options);
+    if (owner === history && saved) {
+      destination = saved;
+      owner.markSaved(snapshot);
+      renderFolder();
+      autoFailed = false;
+      conflict = undefined;
+      report("Saved " + saved.filename + ".");
+    }
+    return saved;
+  })();
+  pendingSave = promise;
+  updateStatus();
+  return promise.finally(() => {
+    if (pendingSave === promise) pendingSave = undefined;
+    updateStatus();
+  });
+}
+
+async function saveInPlace({ background = false, target, expected } = {}) {
+  while (pendingSave) await pendingSave;
+  target ??= destination;
+  if (!target?.handle) return false;
+  const { handle } = target;
+  if (hasDraft()) throw new Error("Apply or discard the source draft before saving.");
+  if (!background) history.endTyping();
+  return !!await writeSnapshot({ ...target, expected: expected === undefined ? target.revision : expected }, async () => {
+    if (handle.queryPermission && await handle.queryPermission({ mode: "readwrite" }) !== "granted") {
+      throw new Error("Write access is unavailable. Use Save As to choose a writable file.");
+    }
+  });
+}
+
+async function prepareSwitch(message) {
+  stopAutosaveTimer();
+  if (conflict) {
+    const dialog = byId("file-conflict");
+    if (!dialog.open && !document.querySelector("dialog[open]")) dialog.showModal();
+    report("Resolve the file conflict before switching documents.", true);
+    return false;
+  }
+  try {
+    if (pendingSave) await pendingSave;
+    if (autosave && destination?.handle && !hasDraft()) {
+      while (history.dirty) {
+        if (!await saveInPlace()) break;
+      }
+    }
+  } catch (error) {
+    handleWriteError(error, destination);
+    return false;
+  }
+  return (!history.dirty && !hasDraft()) || window.confirm(message);
+}
+
+async function openFile(file, handle, asTemplate = false) {
+  const format = formatForFile(file.name);
+  const data = format.decode(await file.text());
+  const allowed = () => prepareSwitch("Discard your unsaved changes and open this file?");
+  function canceled() {
+    if (!autoFailed && !conflict) report("Open canceled.");
+  }
+  if (!await allowed()) { canceled(); return; }
+  if (asTemplate) {
+    loadDocument(documentFromTemplate(data));
+    report("Created a new document from " + file.name + ".");
+    return;
+  }
+  // Flushes can change the selected file. Recheck for edits made while reading that revision.
+  if (handle) {
+    while (true) {
+      const snapshot = history.current;
+      const draft = source?.field.value;
+      file = await handle.getFile();
+      const next = format.decode(await file.text());
+      const revision = await fileRevision(file);
+      if (snapshot === history.current && draft === source?.field.value) {
+        loadDocument(next, { handle, filename: file.name, format, revision });
+        break;
+      }
+      if (!await allowed()) { canceled(); return; }
+    }
+  } else loadDocument(data, { filename: file.name, format });
   report("Opened " + file.name + ".");
 }
 
-function open(importOnly = false) {
+function open(importOnly = false, asTemplate = false) {
   return fileOperation("Open", async () => {
     const result = await pickDocument(importOnly);
     if (!result?.file) { report("Open canceled."); return; }
-    await openFile(result.file, result.handle);
+    await openFile(result.file, result.handle, asTemplate);
   });
 }
 
@@ -544,38 +687,89 @@ function save(formatName, target) {
     report("Apply or discard the source draft before saving.", true);
     return;
   }
+  if (!formatName && conflict) {
+    byId("file-conflict").showModal();
+    return;
+  }
+  if (!formatName && !destination?.handle) { chooseSaveFormat(); return; }
   return fileOperation("Save", async () => {
+    stopAutosaveTimer();
+    if (!formatName) {
+      try { await saveInPlace(); }
+      catch (error) { handleWriteError(error, destination); }
+      return;
+    }
+    try { if (pendingSave) await pendingSave; }
+    catch { /* A manual copy can still save the current revision. */ }
     history.endTyping();
-    const snapshot = history.current;
-    const format = formats.get(formatName) ?? destination?.format ?? formats.get("html");
-    const stem = snapshot.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").trim().replace(/[. ]+$/, "") || "note";
-    const filename = (!formatName && destination?.filename) || stem + format.extension;
+    const format = formats.get(formatName);
+    const stem = history.current.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").trim().replace(/[. ]+$/, "") || "note";
+    const filename = stem + format.extension;
+    let file;
     if (target === "folder") {
-      let exists = false;
-      try { await directory.getFileHandle(filename); exists = true; }
+      let handle;
+      try { handle = await directory.getFileHandle(filename); }
       catch (error) { if (error.name !== "NotFoundError") throw error; }
-      if (exists && !window.confirm("Replace " + filename + " in the workspace folder?")) {
-        report("Save canceled.");
-        return;
+      if (handle) {
+        const revision = await fileRevision(await handle.getFile());
+        if (!window.confirm("Replace " + filename + " in the workspace folder?")) {
+          report("Save canceled.");
+          return;
+        }
+        file = { handle, revision };
+      } else {
+        handle = await directory.getFileHandle(filename, { create: true });
+        const created = await handle.getFile();
+        if (created.size) throw new Error("A file with that name appeared. Try Save As or choose a different name.");
+        file = { handle, revision: await fileRevision(created) };
       }
     }
-    const saved = await saveDocument(snapshot, {
-      handle: formatName ? undefined : destination?.handle, format, filename,
-      directory: target === "folder" ? directory : undefined, downloadOnly: target === "download",
-    });
-    if (saved) {
-      destination = saved;
-      history.markSaved(snapshot);
-      report("Saved " + saved.filename + ".");
-      if (target === "folder") {
+    try {
+      const saved = await writeSnapshot({
+        handle: file?.handle, expected: file?.revision, format, filename, downloadOnly: target === "download",
+      });
+      if (!saved) report("Requested a download of " + filename + ".");
+      else if (target === "folder") {
         try { await refreshFolder(); }
         catch { report("Saved " + saved.filename + ". The folder listing could not refresh."); }
       }
-    } else {
-      report("Requested a download of " + filename + ".");
+    } catch (error) {
+      if (error instanceof FileConflict && file) handleWriteError(error, { ...file, format, filename });
+      else throw error;
     }
   });
 }
+
+byId("autosave").checked = autosave;
+byId("autosave").addEventListener("change", event => {
+  autosave = event.target.checked;
+  autoFailed = false;
+  try { localStorage.setItem("penbook.autosave", String(autosave)); } catch { /* Keep the session setting. */ }
+  updateStatus();
+});
+
+byId("conflict-copy").onclick = () => {
+  byId("file-conflict").close();
+  chooseSaveFormat();
+};
+byId("conflict-overwrite").onclick = () => fileOperation("Overwrite", async () => {
+  if (conflict?.owner !== history) return;
+  const { target, revision } = conflict;
+  try {
+    await saveInPlace({ target, expected: revision });
+    byId("file-conflict").close();
+  } catch (error) { handleWriteError(error, target); }
+});
+byId("conflict-reload").onclick = () => fileOperation("Reload", async () => {
+  if (conflict?.owner !== history || !window.confirm("Discard unsaved changes and reload the changed file?")) return;
+  const { target } = conflict;
+  const file = await target.handle.getFile();
+  const data = target.format.decode(await file.text());
+  const revision = await fileRevision(file);
+  byId("file-conflict").close();
+  loadDocument(data, { ...target, revision });
+  report("Reloaded " + target.filename + ".");
+});
 
 workspace.addEventListener("click", event => {
   if (currentView !== "edit" || workspace.hasAttribute("data-gesture-click")) return;
@@ -595,9 +789,15 @@ function syncActivePreset(preset) {
 function loadDocument(data, file) {
   const next = new DocumentHistory(data, !!file);
   paperRenderer.destroy();
+  editorSelections.clear();
   history = next;
+  stopAutosaveTimer();
+  setPan(false);
+  autoFailed = false;
+  conflict = undefined;
   clearPlacement();
   destination = file;
+  renderFolder();
   syncActivePreset(data.preset);
   currentView = "edit";
   visualScroll.x = visualScroll.y = 0;
@@ -607,7 +807,7 @@ function loadDocument(data, file) {
   workspace.scrollTo(0, 0);
   renderView();
   if (spatialView === "canvas") fitCamera(true);
-  if (!file && editingMode === "content") editors.get(activeId)?.focus?.();
+  if (!file && editingMode === "content") requestAnimationFrame(() => { if (history === next) editors.get(activeId)?.focus?.(); });
 }
 
 function changePage(delta) {
@@ -621,12 +821,12 @@ commands.bind("previous-page", byId("previous-page"), () => changePage(-1), { la
 commands.bind("next-page", byId("next-page"), () => changePage(1), { label: "Next page" });
 commands.bind("add-page", byId("add-page"), () => {
   changeDocument(data => {
-    newPage(data.root, data.preset);
+    newPage(data.root, activePreset);
     camera.page = pageBlocks(data.root).length - 1;
     activeId = undefined;
     selectedIds = [];
   });
-});
+}, { available: () => currentView === "edit" && spatialView === "paged" });
 
 bindPresetControls({
   current: () => activePreset,
@@ -636,10 +836,20 @@ bindPresetControls({
     renderView();
     return true;
   },
-  create(preset, title) {
-    if ((history.dirty || hasDraft()) && !window.confirm("Discard unsaved changes and create a new document?")) return false;
+  create: (preset, title) => fileOperation("New document", async () => {
+    if (!await prepareSwitch("Discard unsaved changes and create a new document?")) return false;
     loadDocument(configuredDocument(preset, title));
     return true;
+  }),
+  capturePage() {
+    if (hasDraft()) { report("Apply or discard the source draft first.", true); return; }
+    const page = pageBlocks(history.current.root)[camera.page];
+    if (!page) { report("Choose a fixed-size page first.", true); return; }
+    const template = structuredClone(page);
+    if (changeDocument(data => { data.preset.pageTemplate = template; })) {
+      activePreset = { ...activePreset, pageTemplate: template };
+      report("Page template saved to this document.");
+    }
   },
   save() {
     if (hasDraft()) { report("Apply or discard the source draft first.", true); return; }
@@ -654,10 +864,13 @@ byId("spatial-view").addEventListener("change", event => {
   spatialView = event.target.value;
   if (currentView !== "source") renderView();
 });
-commands.bind("zoom-in", byId("zoom-in"), () => zoom(1.25), { label: "Zoom in" });
-commands.bind("zoom-out", byId("zoom-out"), () => zoom(.8), { label: "Zoom out" });
-commands.bind("fit-camera", byId("fit-camera"), () => fitCamera(), { label: "Fit board to view" });
-commands.bind("reset-camera", byId("reset-camera"), resetCamera);
+commands.bind("pan-canvas", byId("canvas-pan"), () => setPan(!panTool), {
+  label: "Pan canvas", available: () => spatialView === "canvas" && currentView !== "source",
+});
+commands.bind("zoom-in", byId("zoom-in"), () => zoom(1.25), { label: "Zoom in", available: () => spatialView === "canvas" && currentView !== "source" });
+commands.bind("zoom-out", byId("zoom-out"), () => zoom(.8), { label: "Zoom out", available: () => spatialView === "canvas" && currentView !== "source" });
+commands.bind("fit-camera", byId("fit-camera"), () => fitCamera(), { label: "Fit board to view", available: () => spatialView === "canvas" && currentView !== "source" });
+commands.bind("reset-camera", byId("reset-camera"), resetCamera, { available: () => spatialView === "canvas" && currentView !== "source" });
 workspace.addEventListener("wheel", event => {
   if (spatialView !== "canvas" || currentView === "source" || !event.ctrlKey) return;
   event.preventDefault();
@@ -667,7 +880,7 @@ workspace.addEventListener("wheel", event => {
 installCompositionGestures({
   workspace, camera, updateCamera, changeDocument, activate, report,
   root: () => history.current.root, selected: () => selectedIds,
-  state: () => ({ currentView, editingMode, spatialView, placeType }),
+  state: () => ({ currentView, editingMode, spatialView, placeType, panTool }),
   place(point) { const type = placeType; clearPlacement(); addBlock(type, point); },
   select(ids) { selectedIds = ids; activate(ids.at(-1), false, true); },
 });
@@ -678,10 +891,12 @@ for (const [id, mode] of [["compose", "composition"], ["content", "content"]]) {
     editingMode = mode;
     clearPlacement();
     renderView();
+    if (mode === "content") editors.get(activeId)?.focus?.();
   });
 }
 
 commands.bind("open", byId("open"), () => open());
+commands.bind("new-from-file", byId("new-from-file"), () => open(false, true), { available: () => !busy });
 commands.bind("save", byId("save"), () => save(), { shortcut: "Ctrl S" });
 function chooseSaveFormat(target) {
   saveTarget = target;
@@ -737,6 +952,7 @@ workspace.addEventListener("keydown", event => {
 document.addEventListener("keydown", event => {
   if (event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
   if (event.key === "Escape" && placeType) { clearPlacement(); return; }
+  if (event.key === "Escape" && panTool) { setPan(false); return; }
   if (event.key === "Escape" && explorerOpen && !event.target.closest(".ProseMirror, textarea, input, select")) {
     byId("close-files").click();
     return;
@@ -780,36 +996,81 @@ function fileButton(host, name, run) {
   button.dataset.openFile = "";
   button.addEventListener("click", run);
   host.append(button);
+  return button;
+}
+
+function renderFolder() {
+  const listing = byId("folder-files");
+  listing.replaceChildren();
+  const query = byId("folder-search").value.trim().toLocaleLowerCase();
+  const filtered = folderHandles.filter(handle => handle.name.toLocaleLowerCase().includes(query));
+  if (byId("folder-sort").value === "desc") filtered.reverse();
+  for (const handle of filtered) {
+    const button = fileButton(listing, handle.name, () => fileOperation("Open", async () => {
+      await openFile(await handle.getFile(), handle);
+      renderFolder();
+    }));
+    button.disabled = busy;
+    if (destination?.filename === handle.name && destination.handle?.isSameEntry) {
+      destination.handle.isSameEntry(handle).then(same => button.setAttribute("aria-current", same)).catch(() => {});
+    }
+  }
+  byId("folder-name").textContent = directory ? directory.name + (!folderHandles.length ? " · No Penbook files"
+    : !filtered.length ? " · No matches" : "") : lastFolder?.name ?? "";
+  byId("folder-filters").hidden = !directory;
+  byId("refresh-folder").hidden = !directory;
+  byId("save-to-folder").hidden = !directory;
+  byId("restore-folder").hidden = !lastFolder || !!directory;
+  byId("forget-folder").hidden = !lastFolder;
 }
 
 async function refreshFolder(selected = directory) {
-  const handles = await listDocuments(selected);
-  const listing = byId("folder-files");
-  listing.replaceChildren();
-  for (const handle of handles) {
-    fileButton(listing, handle.name, () => fileOperation("Open", async () => openFile(await handle.getFile(), handle)));
-  }
+  folderHandles = await listDocuments(selected);
   directory = selected;
-  byId("folder-name").textContent = directory.name + (handles.length ? "" : " · No Penbook files");
-  byId("refresh-folder").hidden = false;
-  byId("save-to-folder").hidden = false;
+  renderFolder();
 }
 
 commands.bind("choose-folder", byId("choose-folder"), () => fileOperation("Choose folder", async () => {
   if (!window.showDirectoryPicker) throw new Error("Folder access is unavailable. Use Import or Download.");
   const selected = await window.showDirectoryPicker({ mode: "readwrite" });
   await refreshFolder(selected);
-  report("Opened workspace " + selected.name + ".");
+  lastFolder = selected;
+  renderFolder();
+  try { await rememberedFolder(selected); report("Opened workspace " + selected.name + "."); }
+  catch { report("Opened " + selected.name + ". This browser could not remember its permission.", true); }
 }));
 commands.bind("refresh-folder", byId("refresh-folder"), () => fileOperation("Refresh folder", async () => {
   await refreshFolder();
   report("Folder listing refreshed.");
-}));
+}), { available: () => !busy && !!directory });
+commands.bind("restore-folder", byId("restore-folder"), () => fileOperation("Restore folder access", async () => {
+  if (await lastFolder.requestPermission({ mode: "readwrite" }) !== "granted") {
+    throw new Error("Folder permission was denied.");
+  }
+  await refreshFolder(lastFolder);
+}), { available: () => !busy && !!lastFolder && !directory });
+commands.bind("forget-folder", byId("forget-folder"), () => fileOperation("Forget folder", async () => {
+  await rememberedFolder(null);
+  lastFolder = directory = undefined;
+  folderHandles = [];
+  renderFolder();
+}), { available: () => !busy && !!lastFolder });
+for (const id of ["folder-search", "folder-sort"]) byId(id).addEventListener("input", renderFolder);
+rememberedFolder().then(async handle => {
+  if (!handle || lastFolder || busy) return;
+  lastFolder = handle;
+  renderFolder();
+  if (await handle.queryPermission({ mode: "readwrite" }) === "granted" && lastFolder === handle && !busy) {
+    await refreshFolder(handle);
+  }
+}).catch(() => { /* Users can still grant access again from Files. */ });
 
 for (const [stem, name] of [
+  ["research-note", "Research note"],
   ["workshop-note", "Workshop follow-up"],
   ["architectural-sheet", "Architectural sheet"],
   ["moodboard", "Moodboard"],
+  ["thinking-board", "Visual thinking board"],
   ["paged-notebook", "Paged notebook"],
   ["mixed-composition", "Mixed composition"],
 ]) {
@@ -834,10 +1095,11 @@ function clearPlacement() {
 }
 
 function addBlock(type, point, prepare) {
-  insertBlock({
+  const inserted = insertBlock({
     workspace, root: history.current.root, changeDocument, activeId, type, point, prepare,
     defaults: activePreset.newContainer, select: ids => { selectedIds = ids; activeId = ids.at(-1); },
   });
+  if (inserted) workspace.focus({ preventScroll: true });
 }
 
 bindBlockClipboard({

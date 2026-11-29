@@ -138,13 +138,13 @@ export function bindBlockClipboard({ workspace, current, composition, active, se
     const parent = locate(doc.root, active())?.parent;
     const blocks = parent?.children.filter(block => selected().includes(block.id));
     if (!blocks?.length) return;
-    const resources = {};
+    const resources = Object.create(null);
     for (const block of blocks.flatMap(contentBlocks)) {
       for (const id of contentModules.get(block.type)?.resources?.(block.data) ?? []) {
         if (Object.hasOwn(doc.resources ?? {}, id)) resources[id] = doc.resources[id];
       }
     }
-    event.clipboardData.setData(format, JSON.stringify({ document: doc.id, blocks, resources }));
+    event.clipboardData.setData(format, JSON.stringify({ document: doc.id, blocks, resources, cut }));
     event.preventDefault();
     if (cut) changeDocument(data => {
       const entry = locate(data.root, active());
@@ -162,8 +162,12 @@ export function bindBlockClipboard({ workspace, current, composition, active, se
     try {
       const transfer = JSON.parse(payload);
       if (!Array.isArray(transfer.blocks) || !transfer.blocks.length) throw new Error("Clipboard is empty.");
-      const copies = transfer.blocks.map(cloneBlock);
       const cross = transfer.document !== current().id;
+      function unused(block) {
+        return !locate(current().root, block.id) && (block.children ?? []).every(unused);
+      }
+      const moved = transfer.cut && !cross && transfer.blocks.every(unused);
+      const copies = moved ? transfer.blocks : transfer.blocks.map(cloneBlock);
       if (cross && copies.flatMap(contentBlocks).some(block => !["markdown", "image", "svg"].includes(block.type))) {
         throw new Error("Clipboard contains a block Penbook cannot safely transfer between documents.");
       }
@@ -179,7 +183,9 @@ export function bindBlockClipboard({ workspace, current, composition, active, se
           if (!resource) continue;
           const existing = Object.entries(data.resources).find(([, value]) => value.mime === resource.mime && value.bytes === resource.bytes);
           const next = existing?.[0] ?? (Object.hasOwn(data.resources, id) ? crypto.randomUUID() : id);
-          if (!existing) data.resources[next] = resource;
+          if (!existing) Object.defineProperty(data.resources, next, {
+            value: resource, enumerable: true, writable: true, configurable: true,
+          });
           block.data.resource = next;
         }
         for (const block of copies) {
@@ -193,14 +199,18 @@ export function bindBlockClipboard({ workspace, current, composition, active, se
   });
   document.addEventListener("keydown", event => {
     if (!owns(event) || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    const rotate = ["BracketLeft", "BracketRight"].includes(event.code);
+    const delta = rotate ? [0, 0] : { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
     if (!delta || !workspace.contains(event.target) || locate(current().root, active())?.parent?.layout !== "freeform") return;
     event.preventDefault();
     const factor = event.shiftKey ? 10 : 1;
     changeDocument(data => {
       const { parent } = locate(data.root, active());
       for (const [index, block] of parent.children.entries()) {
-        if (selected().includes(block.id)) moveFreeBlock(block, index, { x: delta[0] * factor, y: delta[1] * factor });
+        if (!selected().includes(block.id)) continue;
+        const change = rotate ? { rotation: (event.code === "BracketLeft" ? -1 : 1) * (event.shiftKey ? 15 : 1) }
+          : { x: delta[0] * factor, y: delta[1] * factor };
+        moveFreeBlock(block, index, change);
       }
     });
   });

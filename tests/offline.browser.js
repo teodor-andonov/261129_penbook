@@ -27,6 +27,8 @@ async page => {
     let demoNumber = 0;
     for (const [label, title] of [
       ["Workshop follow-up", "Workshop follow-up"],
+      ["Research note", "Observations from the west ridge"],
+      ["Visual thinking board", "Three ways to approach the ridge"],
       ["Architectural sheet", "Hillside field station"],
       ["Moodboard", "Field station moodboard"],
       ["Paged notebook", "Hillside field notes"],
@@ -94,5 +96,5 @@ async page => {
   } finally {
     await page.context().setOffline(false);
   }
-  return { browser: page.context().browser().version(), result: "Production cache, edit/download/reopen for all five demos, offline authoring, Chromium sandbox folder handle and import/download passed." };
+  return { browser: page.context().browser().version(), result: "Production cache, edit/download/reopen for all seven demos, offline authoring, Chromium sandbox folder handle and import/download passed." };
 }

@@ -42,8 +42,10 @@ async page => {
   const box = await image.boundingBox();
   await page.mouse.move(box.x + 25, box.y + 25);
   await page.mouse.down();
+  await page.keyboard.down("Shift");
   await page.mouse.move(box.x + 66, box.y + 48, { steps: 4 });
   await page.mouse.up();
+  await page.keyboard.up("Shift");
   check(await page.getByLabel("X", { exact: true }).inputValue() === "191", "Drag commits document coordinates");
   const resize = await image.locator("[data-resize]").boundingBox();
   await page.mouse.move(resize.x + 5, resize.y + 5);

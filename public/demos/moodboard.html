@@ -62,9 +62,14 @@
         "type": "image",
         "data": {
           "resource": "site-study",
-          "alt": "Layered hills at the study site",
-          "caption": "Same image, closer crop",
-          "fit": "contain"
+          "alt": "Close view of the ridge",
+          "caption": "The ridge at last light",
+          "fit": "cover",
+          "crop": {
+            "x": 74,
+            "y": 37,
+            "zoom": 1.65
+          }
         },
         "placement": {
           "free": {
@@ -77,13 +82,29 @@
         "label": "Approach detail"
       },
       {
-        "id": "board-swatches",
-        "kind": "content",
-        "type": "svg",
-        "data": {
-          "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 82\"\u003e\u003crect width=\"60\" height=\"82\" fill=\"#688b7e\"/\u003e\u003crect x=\"60\" width=\"60\" height=\"82\" fill=\"#a2ae8a\"/\u003e\u003crect x=\"120\" width=\"60\" height=\"82\" fill=\"#e9c185\"/\u003e\u003crect x=\"180\" width=\"60\" height=\"82\" fill=\"#384e48\"/\u003e\u003c/svg\u003e",
-          "fit": "fill"
-        },
+        "id": "swatch-tray",
+        "kind": "container",
+        "layout": "freeform",
+        "children": [
+          {
+            "id": "board-swatches",
+            "kind": "content",
+            "type": "svg",
+            "data": {
+              "svg": "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 82\"\u003e\u003crect width=\"60\" height=\"82\" fill=\"#688b7e\"/\u003e\u003crect x=\"60\" width=\"60\" height=\"82\" fill=\"#a2ae8a\"/\u003e\u003crect x=\"120\" width=\"60\" height=\"82\" fill=\"#e9c185\"/\u003e\u003crect x=\"180\" width=\"60\" height=\"82\" fill=\"#384e48\"/\u003e\u003c/svg\u003e",
+              "fit": "fill"
+            },
+            "placement": {
+              "free": {
+                "x": 0,
+                "y": 0,
+                "width": 240,
+                "height": 82
+              }
+            },
+            "label": "Swatches"
+          }
+        ],
         "placement": {
           "free": {
             "x": -90,
@@ -92,7 +113,7 @@
             "height": 82
           }
         },
-        "label": "Swatches",
+        "label": "Swatch tray",
         "z": 2
       },
       {
@@ -188,8 +209,15 @@
   display: block;
 }
 .media-block { display: flex; flex-direction: column; }
-.media-block img, .missing-image { width: 100%; min-height: 0; flex: 1 1 auto; }
-.media-block img { display: block; }
+.image-frame, .missing-image { width: 100%; min-height: 0; flex: 1 1 auto; }
+.image-frame { overflow: hidden; }
+.image-frame img { display: block; width: 100%; height: 100%; max-width: none; }
+.paper li[data-task] { list-style-type: none; }
+.paper li[data-task] > :first-child::before { content: "☐ "; }
+.paper li[data-task="true"] > :first-child::before { content: "☑ "; }
+.paper table { border-collapse: collapse; width: 100%; margin-block: 1em; }
+.paper :is(td, th) { border: 1px solid #a6a6a6; padding: .3em .6em; }
+.paper th { font-weight: bold; }
 .media-block figcaption { font-size: .82em; }
 .missing-image {
   box-sizing: border-box;
@@ -229,7 +257,7 @@
 </script>
 </head>
 <body class="reader">
-<article data-block-id="board" class="paper freeform" aria-label="Field station moodboard" style="padding: 26px; background-color: rgb(247, 245, 237); width: 982px; height: 512px;"><div data-block-id="board-title" class="content-block" style="position: absolute; left: 26px; top: 26px; width: 330px; height: 130px;"><h1>Field station</h1><p>Materials and views</p></div><div data-block-id="board-landscape" class="content-block" style="position: absolute; left: 316px; top: 181px; width: 390px; height: 250px;"><figure class="media-block"><img alt="Layered hills at the study site" data-resource="site-study" style="object-fit: contain;"><figcaption>Evening approach</figcaption></figure></div><div data-block-id="board-detail" class="content-block" style="position: absolute; left: 626px; top: 321px; width: 240px; height: 165px;"><figure class="media-block"><img alt="Layered hills at the study site" data-resource="site-study" style="object-fit: contain;"><figcaption>Same image, closer crop</figcaption></figure></div><div data-block-id="board-swatches" class="content-block" style="z-index: 2; position: absolute; left: 76px; top: 346px; width: 240px; height: 82px;"><svg viewBox="0 0 240 82" class="svg-block" preserveAspectRatio="none"><rect width="60" height="82" fill="#688b7e"></rect><rect x="60" width="60" height="82" fill="#a2ae8a"></rect><rect x="120" width="60" height="82" fill="#e9c185"></rect><rect x="180" width="60" height="82" fill="#384e48"></rect></svg></div><div data-block-id="board-brief" class="content-block" style="position: absolute; left: 726px; top: 76px; width: 230px; height: 195px;"><h3>Material notes</h3><ul data-tight="true"><li><p>Warm timber</p></li><li><p>Muted green metal</p></li><li><p>Leave the rock visible</p></li></ul></div></article>
+<article data-block-id="board" class="paper freeform" aria-label="Field station moodboard" style="padding: 26px; background-color: rgb(247, 245, 237); width: 982px; height: 512px;"><div data-block-id="board-title" class="content-block" style="position: absolute; left: 26px; top: 26px; width: 330px; height: 130px;"><h1>Field station</h1><p>Materials and views</p></div><div data-block-id="board-landscape" class="content-block" style="position: absolute; left: 316px; top: 181px; width: 390px; height: 250px;"><figure class="media-block"><div class="image-frame"><img alt="Layered hills at the study site" draggable="false" data-resource="site-study" style="object-fit: contain; object-position: 50% 50%; transform-origin: 50% 50%;"></div><figcaption>Evening approach</figcaption></figure></div><div data-block-id="board-detail" class="content-block" style="position: absolute; left: 626px; top: 321px; width: 240px; height: 165px;"><figure class="media-block"><div class="image-frame"><img alt="Close view of the ridge" draggable="false" data-resource="site-study" style="object-fit: cover; object-position: 74% 37%; transform-origin: 74% 37%; transform: scale(1.65);"></div><figcaption>The ridge at last light</figcaption></figure></div><div data-block-id="swatch-tray" class="freeform" style="z-index: 2; width: 240px; height: 82px; position: absolute; left: 76px; top: 346px;"><div data-block-id="board-swatches" class="content-block" style="position: absolute; left: 0px; top: 0px; width: 240px; height: 82px;"><svg viewBox="0 0 240 82" class="svg-block" preserveAspectRatio="none"><rect width="60" height="82" fill="#688b7e"></rect><rect x="60" width="60" height="82" fill="#a2ae8a"></rect><rect x="120" width="60" height="82" fill="#e9c185"></rect><rect x="180" width="60" height="82" fill="#384e48"></rect></svg></div></div><div data-block-id="board-brief" class="content-block" style="position: absolute; left: 726px; top: 76px; width: 230px; height: 195px;"><h3>Material notes</h3><ul data-tight="true"><li><p>Warm timber</p></li><li><p>Muted green metal</p></li><li><p>Leave the rock visible</p></li></ul></div></article>
 <script>const r=document.getElementById("document-resources");const a=JSON.parse(r.textContent);for(const i of document.querySelectorAll("img[data-resource]")){const k=i.dataset.resource;if(Object.hasOwn(a,k)){const v=a[k];i.src="data:"+v.mime+";base64,"+v.bytes;}}</script>
 </body>
 </html>

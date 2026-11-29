@@ -3,7 +3,7 @@ import { Schema, DOMSerializer } from "prosemirror-model";
 import {
   defaultMarkdownParser, defaultMarkdownSerializer, MarkdownParser, MarkdownSerializer,
 } from "prosemirror-markdown";
-import { EditorState } from "prosemirror-state";
+import { EditorState, Selection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { baseKeymap, setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
@@ -25,10 +25,10 @@ const schema = new Schema({
       toDOM: node => ["li", node.attrs.checked === null ? {} : { "data-task": String(node.attrs.checked) }, 0],
     })
     .append({
-      table: { group: "block", content: "table_row+", parseDOM: [{ tag: "table" }], toDOM: () => ["table", ["tbody", 0]] },
+      table: { group: "block", content: "table_row+", isolating: true, parseDOM: [{ tag: "table" }], toDOM: () => ["table", ["tbody", 0]] },
       table_row: { content: "table_cell+", parseDOM: [{ tag: "tr" }], toDOM: () => ["tr", 0] },
       table_cell: {
-        content: "inline*", attrs: { header: { default: false }, align: { default: "" } },
+        content: "text*", isolating: true, attrs: { header: { default: false }, align: { default: "" } },
         parseDOM: ["th", "td"].map(tag => ({ tag, getAttrs: node => ({
           header: tag === "th", align: tableAlignment(node.style.textAlign),
         }) })),
@@ -61,7 +61,7 @@ tokenizer.core.ruler.after("inline", "penbook_tasks", ({ tokens }) => {
   for (let index = 0; index < tokens.length - 2; index++) {
     if (tokens[index].type !== "list_item_open" || tokens[index + 1].type !== "paragraph_open") continue;
     const token = tokens[index + 2].children?.[0];
-    const marker = /^\[([ xX])\][ \t]+/.exec(token?.type === "text" ? token.content : "");
+    const marker = /^\[([ xX])\](?:[ \t]+|$)/.exec(token?.type === "text" ? token.content : "");
     const raw = tokens[index + 2].content;
     if (!marker || raw.startsWith("\\")) continue;
     tokens[index].attrSet("checked", String(marker[1] !== " "));
@@ -225,7 +225,7 @@ export const markdownModule = {
   present(data) {
     return dom.serializeFragment(parseMarkdown(data.markdown).content);
   },
-  mountEditor(host, data, { commit, activate, undo, redo, endTyping, editSource, refreshTools = () => {} }) {
+  mountEditor(host, data, { commit, activate, undo, redo, endTyping, editSource, selection, rememberSelection, refreshTools = () => {} }) {
     let markdown = data.markdown;
     let formatting = false;
     let locked = requiresSource(markdown);
@@ -246,11 +246,17 @@ export const markdownModule = {
       "Shift-Mod-z": () => { redo(); return true; },
       "Mod-y": () => { redo(); return true; },
     });
-    const createState = source => EditorState.create({
-      doc: parseMarkdown(source), plugins: [keys, keymap(baseKeymap)],
-    });
+    function createState(source, caret) {
+      const doc = parseMarkdown(source);
+      let previous;
+      if (caret) {
+        try { previous = Selection.fromJSON(doc, caret); }
+        catch { /* If source shortened, use the default selection. */ }
+      }
+      return EditorState.create({ doc, selection: previous, plugins: [keys, keymap(baseKeymap)] });
+    }
     const editor = new EditorView(host, {
-      state: createState(markdown),
+      state: createState(markdown, selection),
       editable: () => !locked,
       handleTextInput(view, from, to, text) {
         if (locked || view.composing || text !== " " || from !== to) return false;
@@ -330,11 +336,11 @@ export const markdownModule = {
         markdown = data.markdown;
         locked = requiresSource(markdown);
         fallback.hidden = !locked;
-        editor.updateState(createState(markdown));
+        editor.updateState(createState(markdown, editor.state.selection.toJSON()));
         refreshTools();
       },
       focus: () => editor.focus(),
-      destroy: () => editor.destroy(),
+      destroy() { rememberSelection?.(editor.state.selection.toJSON()); editor.destroy(); },
     };
   },
 };

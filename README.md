@@ -4,17 +4,20 @@ Penbook is a local, file-first editor for notes, boards, sheets, and paged noteb
 
 [Open Penbook](https://teodor-andonov.github.io/261129_penbook/)
 
+- Choose **New** to start with a note, board, sheet, or paged notebook. Choose **Files** to open the editable examples or browse a local folder.
+- Use **Content** to write or format directly, paste or crop an image, and draw inside an SVG block. Use **Composition** to place and arrange whole blocks. Click **Source** for authored Markdown, SVG, or document JSON, and **Preview** to read the result.
+- Drag to move, resize, or rotate blocks on a board. Hold Shift while moving to bypass snapping. Use **Pan** or Alt-drag to navigate. In Composition, **Blocks** and **Properties** collapse independently. Press Ctrl+K or Command+K to find commands.
+- Choose **Save As** to create an editable HTML or JSON file. Saved HTML opens directly in a regular browser. Enable **Autosave writable files** in **Files** to save to authorized targets.
+- Use **New from file** to make a document from an existing composition. In a paged document choose **Use current page as template** in Presets to reuse the page.
+
 ```powershell
 npm ci
 npm run dev
+npm test
+npm run build
+npm run preview
 ```
 
-Open the localhost address printed by Vite, usually http://127.0.0.1:5173/. Choose **Files** to open one of the five editable demos or browse a local folder.
+Open the address printed by Vite. Use production preview to test app installation and offline authoring. **Ready offline** appears after the app has cached the production build.
 
-- **Content** lets you type directly in the document and shows tools for the current block. **Composition** lets you add, select, size and arrange blocks.
-- **Blocks** and **Properties** are independently collapsible in Composition. **Fit** shows the whole board. Press **Ctrl+K** or **Command+K** to find commands by name.
-- Use **Save as…** to create an editable HTML or JSON copy. Saved HTML opens directly in a regular browser. The app theme leaves the document's appearance to the document.
-
-For offline authoring and app installation, run `npm run build` followed by `npm run preview` and open the new localhost address. **Ready offline** shows when the browser has cached the production app.
-
-Run `npm test` for model tests. The [Prototype 01 review](docs/261129_prototype_01_review.md#reproduce-the-automated-checks) has the browser test commands. Use `tests/redesign.browser.js` with the same Playwright CLI to check theme, pane, keyboard and camera behaviour. See the [redesign brief](docs/261129_ui_ux_cycle.md) for the scope and acceptance walkthroughs.
+See the [Prototype 02 review](docs/261129_prototype_02_review.md) for keyboard details, browser checks, and manual acceptance.

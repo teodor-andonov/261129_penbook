@@ -1,9 +1,9 @@
 async page => {
   const assets = await page.evaluate(async () => {
     await import("/src/setup.js");
-    const { sheet, board, mixed, notebook, stress, workshop } = await import("/tests/fixtures.js");
+    const { sheet, board, mixed, notebook, stress, workshop, researchNote, thinkingBoard } = await import("/tests/fixtures.js");
     const { formats } = await import("/src/formats.js");
-    const demos = [["workshop-note", workshop()], ["architectural-sheet", sheet()], ["moodboard", board()], ["mixed-composition", mixed()], ["paged-notebook", notebook()]];
+    const demos = [["workshop-note", workshop()], ["architectural-sheet", sheet()], ["moodboard", board()], ["mixed-composition", mixed()], ["paged-notebook", notebook()], ["research-note", researchNote()], ["thinking-board", thinkingBoard()]];
     const outputs = demos.flatMap(([stem, demo]) => ["html", "json"].map(name => ({
       filename: stem + "." + name, text: formats.get(name).encode(demo),
     })));

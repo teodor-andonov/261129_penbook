@@ -12,6 +12,10 @@ export const builtInPresets = new Map([
   ["Freeform board", { view: "canvas", mode: "composition", documentTemplate: {
     id: "board", kind: "container", layout: "freeform", width: "unbounded", height: "unbounded", children: [],
   } }],
+  ["Grid sheet", { view: "scroll", mode: "composition", documentTemplate: {
+    id: "sheet", kind: "container", layout: "grid", width: 840, height: 520,
+    columns: 3, rows: 3, gap: 14, padding: 24, children: [],
+  } }],
   ["Paged notebook", { view: "paged", mode: "content", pageTemplate: page }],
 ]);
 
@@ -39,4 +43,13 @@ export function newPage(root, preset) {
   const copy = cloneBlock(preset.pageTemplate ?? page);
   root.children.push(copy);
   return copy;
+}
+
+export function documentFromTemplate(document) {
+  return {
+    ...document,
+    id: crypto.randomUUID(),
+    title: document.title + " copy",
+    root: cloneBlock(document.root),
+  };
 }

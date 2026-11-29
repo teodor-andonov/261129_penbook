@@ -39,11 +39,13 @@ export function transferGeometry(node, target) {
 export function paintHandles(host) {
   const keys = host.parentElement.classList.contains("freeform") ? ["nw", "n", "ne", "w", "e", "sw", "s", "se", "rotate"]
     : host.parentElement.classList.contains("grid-layout") ? ["se"] : [];
+  if (keys.includes("rotate") && !host.classList.contains("content-block")) keys.push("move");
   for (const key of keys) {
     const handle = document.createElement("span");
     handle.dataset.handle = key;
     if (key === "se") handle.dataset.resize = "";
-    handle.title = key === "rotate" ? "Drag to rotate · Shift for 15° steps" : "Drag to resize";
+    handle.title = key === "rotate" ? "Drag to rotate · Shift for 15° steps"
+      : key === "move" ? "Drag selected container" : "Drag to resize";
     handle.setAttribute("aria-hidden", "true");
     host.append(handle);
   }
@@ -115,28 +117,30 @@ function gridTrack(parent, point, axis) {
 export function installCompositionGestures({ workspace, camera, updateCamera, changeDocument, activate, root, selected, state, place, select }) {
   let drag;
   workspace.addEventListener("pointerdown", event => {
-    const { currentView, editingMode, spatialView, placeType } = state();
+    const { currentView, editingMode, spatialView, placeType, panTool } = state();
     if (currentView === "source" || drag) return;
     const node = event.target.closest("[data-block-id]");
     const paper = workspace.querySelector(".paper");
     const composition = currentView === "edit" && editingMode === "composition";
     const left = event.button === 0;
     const blank = !node || node === paper;
-    if (composition && left && placeType && !event.altKey) {
+    if (composition && left && placeType && !event.altKey && !panTool) {
       workspace.dataset.gestureClick = "";
       place(event);
       setTimeout(() => delete workspace.dataset.gestureClick, 0);
       event.preventDefault();
       return;
     }
-    if (spatialView === "canvas" && (event.button === 1 || (left && (event.altKey || (blank && !composition))))) {
+    if (spatialView === "canvas" && (event.button === 1 || (left && (event.altKey || panTool || (blank && !composition))))) {
       drag = { kind: "pan", x: camera.x, y: camera.y };
       workspace.setAttribute("data-panning", "");
-    } else if (composition && left && blank && paper?.classList.contains("freeform")) {
-      drag = { kind: "marquee", parent: paper };
+    } else if (composition && left && (
+      (blank && paper?.classList.contains("freeform")) || (event.shiftKey && node?.classList.contains("freeform"))
+    )) {
+      drag = { kind: "marquee", parent: blank ? paper : node, node, extend: event.shiftKey && node !== paper };
     } else if (composition && left && !event.shiftKey && node?.hasAttribute("data-manipulate")) {
       const id = node.dataset.blockId;
-      const handle = event.target.dataset.handle;
+      const handle = event.target.dataset.handle === "move" ? undefined : event.target.dataset.handle;
       if (!selected().includes(id)) activate(id);
       const entry = locate(root(), id);
       const parent = node.parentElement;
@@ -268,6 +272,7 @@ export function installCompositionGestures({ workspace, camera, updateCamera, ch
     }
     if (canceled) return;
     if (kind === "marquee") {
+      if (!bounds && finished.extend && node) { activate(node.dataset.blockId, true); return; }
       select(bounds ? childHosts(parent).filter(host =>
         host.offsetLeft < bounds.right && host.offsetLeft + host.offsetWidth > bounds.left
         && host.offsetTop < bounds.bottom && host.offsetTop + host.offsetHeight > bounds.top).map(host => host.dataset.blockId) : []);

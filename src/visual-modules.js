@@ -180,8 +180,14 @@ export const imageModule = {
 };
 
 export function bindImageTransfer({ workspace, state, insert, replace, report }) {
-  const owns = event => state().enabled && workspace.contains(event.target)
-    && !event.target.closest("input, textarea, select, [contenteditable]");
+  function owns(event) {
+    if (!state().enabled || !workspace.contains(event.target) || event.target.closest("input, textarea, select")) return false;
+    const field = event.target.closest("[contenteditable]");
+    if (!field) return true;
+    const data = event.clipboardData;
+    return event.type === "paste" && field.classList.contains("ProseMirror")
+      && !data.getData("text/plain") && !data.getData("text/html");
+  }
   const containsFiles = transfer => transfer?.types.includes("Files");
   async function receive(event, transfer) {
     if (!owns(event)) return;
@@ -205,26 +211,31 @@ export function bindImageTransfer({ workspace, state, insert, replace, report })
       }
     } catch (error) { report(error.message, true); }
   }
-  workspace.addEventListener("paste", event => receive(event, event.clipboardData));
+  workspace.addEventListener("paste", event => receive(event, event.clipboardData), { capture: true });
   workspace.addEventListener("dragover", event => {
     if (owns(event) && containsFiles(event.dataTransfer)) event.preventDefault();
   });
   workspace.addEventListener("drop", event => receive(event, event.dataTransfer));
 }
 
-function safeSvg(source) {
+function safeSvg(source, onOmit = () => {}) {
   if (/<!DOCTYPE/i.test(source)) throw new Error("SVG document types are unsupported.");
   const root = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
   if (root.localName !== "svg" || root.namespaceURI !== svgNamespace) throw new Error("Expected valid SVG.");
   function copy(node) {
     const element = document.createElementNS(svgNamespace, node.localName);
     for (const attribute of node.attributes) {
-      if (attribute.namespaceURI || !svgAttributes.has(attribute.name) || /[\\\\]|url\s*\(/i.test(attribute.value)) continue;
+      if (attribute.namespaceURI === "http://www.w3.org/2000/xmlns/") continue;
+      if (attribute.namespaceURI || !svgAttributes.has(attribute.name) || /[\\]|url\s*\(/i.test(attribute.value)) {
+        onOmit();
+        continue;
+      }
       element.setAttribute(attribute.name, attribute.value);
     }
     for (const child of node.childNodes) {
-      if (child.nodeType === Node.TEXT_NODE) element.append(child.textContent);
-      if (child.namespaceURI === svgNamespace && svgElements.has(child.localName)) element.append(copy(child));
+      if (child.nodeType === Node.TEXT_NODE || child.nodeType === Node.CDATA_SECTION_NODE) element.append(child.textContent);
+      else if (child.namespaceURI === svgNamespace && svgElements.has(child.localName)) element.append(copy(child));
+      else if (child.nodeType === Node.ELEMENT_NODE || child.nodeType === Node.PROCESSING_INSTRUCTION_NODE) onOmit();
     }
     return element;
   }
@@ -244,14 +255,14 @@ export const svgModule = {
   },
   readSource: data => data.svg,
   writeSource: (data, svg) => { data.svg = svg; },
-  present(data) {
-    const svg = safeSvg(data.svg);
+  present(data, { onOmit } = {}) {
+    const svg = safeSvg(data.svg, onOmit);
     svg.classList.add("svg-block");
     svg.setAttribute("preserveAspectRatio", { contain: "xMidYMid meet", cover: "xMidYMid slice", fill: "none" }[data.fit]);
     return svg;
   },
   mountEditor(host, data, context) {
-    return mountVectorEditor(host, data, context, svg => svgModule.present(svg));
+    return mountVectorEditor(host, data, context, (svg, onOmit) => svgModule.present(svg, { onOmit }));
   },
   tools({ update, editSource, report }) {
     return [
@@ -262,8 +273,9 @@ export const svgModule = {
           try {
             const file = await pickFile(".svg,image/svg+xml");
             if (!file) return;
-            const svg = new XMLSerializer().serializeToString(safeSvg(await file.text()));
-            update(data => { data.svg = svg; });
+            let omitted = false;
+            const svg = new XMLSerializer().serializeToString(safeSvg(await file.text(), () => { omitted = true; }));
+            if (update(data => { data.svg = svg; }) && omitted) report("Imported the safe SVG subset. Unsupported features were omitted.");
           } catch (error) { report(error.message, true); }
         },
       },

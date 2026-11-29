@@ -19,6 +19,10 @@ function identifier(value) {
 }
 
 export function validateDocument(document) {
+  return validate(document);
+}
+
+function validate(document, verifiedResources) {
   requireValue(record(document) && document.format === "penbook" && document.version === 1,
     "Expected a Penbook version 1 document.");
   requireValue(identifier(document.id) && identifier(document.title), "The document needs an ID and title.");
@@ -28,8 +32,8 @@ export function validateDocument(document) {
   requireValue(panels === undefined || (record(panels) && Object.entries(panels).every(([key, value]) =>
     panelNames.includes(key) && typeof value === "boolean")), "Invalid preset panels.");
   requireValue(newContainer === undefined || (record(newContainer)
-    && Object.entries(newContainer).every(([key, value]) => ["gap", "padding"].includes(key)
-      && Number.isFinite(value) && value >= 0)), "Invalid defaults for new containers.");
+    && Object.entries(newContainer).every(([key, value]) => Number.isFinite(value)
+      && (["gap", "padding"].includes(key) ? value >= 0 : ["width", "height"].includes(key) && value > 0))), "Invalid defaults for new containers.");
   for (const template of [pageTemplate, documentTemplate]) {
     if (template === undefined) continue;
     validateDocument({ format: "penbook", version: 1, id: "template", title: "Template",
@@ -43,7 +47,7 @@ export function validateDocument(document) {
 
   if (document.resources !== undefined) {
     requireValue(record(document.resources), "Resources must be keyed by ID.");
-    validateResources(document.resources);
+    validateResources(document.resources, verifiedResources);
   }
   const seen = new Set();
   const pending = [{ block: document.root, depth: 0 }];
@@ -119,7 +123,7 @@ export class DocumentHistory {
   commit(change, typingBlock) {
     const next = structuredClone(this.#current);
     change(next);
-    validateDocument(next);
+    validate(next, this.#current.resources);
     const { resources, ...composition } = next;
     const { resources: oldResources, ...oldComposition } = this.#current;
     if (JSON.stringify(composition) === JSON.stringify(oldComposition) && sameResources(resources, oldResources)) return false;
@@ -138,7 +142,7 @@ export class DocumentHistory {
 
   markSaved(snapshot) {
     this.#saved = snapshot;
-    this.endTyping();
+    if (snapshot === this.#current) this.endTyping();
   }
 
   undo() {

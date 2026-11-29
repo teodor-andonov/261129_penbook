@@ -82,6 +82,7 @@ export function mountVectorEditor(host, initial, { update, activate, rebuildTool
   let tool = "select";
   let index = -1;
   let gesture;
+  let locked = false;
   let svg, scene, outline, grip, signature;
   const selected = () => scene.children[index];
 
@@ -100,7 +101,8 @@ export function mountVectorEditor(host, initial, { update, activate, rebuildTool
     if (signature === next) return;
     signature = next;
     gesture = undefined;
-    svg = present(data);
+    locked = false;
+    svg = present(data, () => { locked = true; });
     if (!svg.hasAttribute("viewBox")) {
       const width = parseFloat(svg.getAttribute("width")) || 200;
       const height = parseFloat(svg.getAttribute("height")) || 120;
@@ -120,6 +122,12 @@ export function mountVectorEditor(host, initial, { update, activate, rebuildTool
     svg.onpointercancel = svg.onlostpointercapture = event => finish(event, true);
     svg.onkeydown = keydown;
     host.replaceChildren(svg);
+    if (locked) {
+      const notice = document.createElement("div");
+      notice.className = "source-fallback";
+      notice.textContent = "This SVG contains features outside the visual editor. Use SVG Source.";
+      host.prepend(notice);
+    }
     indicate();
   }
 
@@ -136,7 +144,7 @@ export function mountVectorEditor(host, initial, { update, activate, rebuildTool
   }
 
   function begin(event) {
-    if (gesture || event.button !== 0 || event.altKey) return;
+    if (locked || gesture || event.button !== 0 || event.altKey) return;
     const start = point(event);
     event.preventDefault();
     event.stopPropagation();
@@ -231,6 +239,7 @@ export function mountVectorEditor(host, initial, { update, activate, rebuildTool
   draw();
   return {
     get controls() {
+      if (locked) return [];
       const shape = selected();
       const active = editable(shape) && !gesture;
       return [

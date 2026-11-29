@@ -1,3 +1,4 @@
+import { contentBlocks, contentModules } from "./document.js";
 import { appPresets, builtInPresets, panelNames, storePreset } from "./presets.js";
 
 const byId = id => document.getElementById(id);
@@ -8,7 +9,7 @@ function setChoices(control, firstLabel) {
   for (const name of choices().keys()) control.add(new Option(name, name));
 }
 
-export function bindPresetControls({ current, replace, create, save, report, commands }) {
+export function bindPresetControls({ current, replace, create, save, capturePage, report, commands }) {
   const newDialog = byId("new-document");
   const settings = byId("presets");
   commands.bind("new", byId("new"), () => {
@@ -17,25 +18,26 @@ export function bindPresetControls({ current, replace, create, save, report, com
     report();
     byId("new-title").select();
   });
-  byId("new-document-form").addEventListener("submit", event => {
+  byId("new-document-form").addEventListener("submit", async event => {
     event.preventDefault();
     const title = byId("new-title").value.trim();
     if (!title) return;
     try {
-      if (create(choices().get(byId("new-preset").value) ?? current(), title)) {
+      if (await create(choices().get(byId("new-preset").value) ?? current(), title)) {
         newDialog.close();
         report();
       } else report("Your current document is still open.");
     } catch (error) { report(error.message, true); }
   });
 
+  const containerDefaults = ["width", "height", "gap", "padding"];
   function syncForm() {
     byId("preferred-view").value = current().view;
     byId("preferred-mode").value = current().mode ?? "content";
-    for (const key of ["gap", "padding"]) byId("new-container-" + key).value = current().newContainer?.[key] ?? "";
+    for (const key of containerDefaults) byId("new-container-" + key).value = current().newContainer?.[key] ?? "";
     for (const key of panelNames) byId("panel-" + key).checked = current().panels?.[key] !== false;
   }
-  for (const key of ["gap", "padding"]) {
+  for (const key of containerDefaults) {
     const field = byId("new-container-" + key);
     field.addEventListener("change", () => {
       if (!field.checkValidity()) { field.reportValidity(); return; }
@@ -79,12 +81,20 @@ export function bindPresetControls({ current, replace, create, save, report, com
     const name = byId("app-preset-name").value.trim();
     if (!name || builtInPresets.has(name)) { report("Choose a name distinct from the built-in presets.", true); return; }
     try {
-      storePreset(name, current());
+      const preset = structuredClone(current());
+      for (const key of ["documentTemplate", "pageTemplate"]) {
+        if (preset[key] && contentBlocks(preset[key]).some(block =>
+          !contentModules.has(block.type) || contentModules.get(block.type).resources?.(block.data).length)) {
+          delete preset[key];
+        }
+      }
+      storePreset(name, preset);
       setChoices(byId("load-preset"), "Current settings");
       report("Saved app preset " + name + ".");
     } catch (error) { report(error.message, true); }
   });
   byId("save-document-preset").addEventListener("click", save);
+  byId("capture-page-template").addEventListener("click", capturePage);
   for (const button of document.querySelectorAll("[data-close]")) {
     button.addEventListener("click", () => button.closest("dialog").close());
   }

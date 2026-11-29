@@ -121,8 +121,15 @@
   display: block;
 }
 .media-block { display: flex; flex-direction: column; }
-.media-block img, .missing-image { width: 100%; min-height: 0; flex: 1 1 auto; }
-.media-block img { display: block; }
+.image-frame, .missing-image { width: 100%; min-height: 0; flex: 1 1 auto; }
+.image-frame { overflow: hidden; }
+.image-frame img { display: block; width: 100%; height: 100%; max-width: none; }
+.paper li[data-task] { list-style-type: none; }
+.paper li[data-task] > :first-child::before { content: "☐ "; }
+.paper li[data-task="true"] > :first-child::before { content: "☑ "; }
+.paper table { border-collapse: collapse; width: 100%; margin-block: 1em; }
+.paper :is(td, th) { border: 1px solid #a6a6a6; padding: .3em .6em; }
+.paper th { font-weight: bold; }
 .media-block figcaption { font-size: .82em; }
 .missing-image {
   box-sizing: border-box;
@@ -162,7 +169,7 @@
 </script>
 </head>
 <body class="reader">
-<article data-block-id="workshop-note" class="paper vertical-flow" aria-label="Workshop follow-up" style="width: 680px;"><div data-block-id="workshop-heading" class="content-block"><h1>Workshop follow-up</h1><p>Send the draft agenda by Thursday. Leave <em>ten minutes</em> for questions.</p></div><div data-block-id="workshop-image" class="content-block" style="height: 205px;"><figure class="media-block"><img alt="Layered hills at the study site" data-resource="site-study" style="object-fit: contain;"><figcaption>Field station study for the workshop</figcaption></figure></div><div data-block-id="workshop-checklist" class="content-block"><h2>Before Friday</h2><ul data-tight="true"><li><p>Confirm the room.</p></li><li><p>Print the handouts.</p></li><li><p>Review the site study.</p></li></ul></div></article>
+<article data-block-id="workshop-note" class="paper vertical-flow" aria-label="Workshop follow-up" style="width: 680px;"><div data-block-id="workshop-heading" class="content-block"><h1>Workshop follow-up</h1><p>Send the draft agenda by Thursday. Leave <em>ten minutes</em> for questions.</p></div><div data-block-id="workshop-image" class="content-block" style="height: 205px;"><figure class="media-block"><div class="image-frame"><img alt="Layered hills at the study site" draggable="false" data-resource="site-study" style="object-fit: contain; object-position: 50% 50%; transform-origin: 50% 50%;"></div><figcaption>Field station study for the workshop</figcaption></figure></div><div data-block-id="workshop-checklist" class="content-block"><h2>Before Friday</h2><ul data-tight="true"><li><p>Confirm the room.</p></li><li><p>Print the handouts.</p></li><li><p>Review the site study.</p></li></ul></div></article>
 <script>const r=document.getElementById("document-resources");const a=JSON.parse(r.textContent);for(const i of document.querySelectorAll("img[data-resource]")){const k=i.dataset.resource;if(Object.hasOwn(a,k)){const v=a[k];i.src="data:"+v.mime+";base64,"+v.bytes;}}</script>
 </body>
 </html>

@@ -131,3 +131,31 @@ test("generic transfer rejects cycles and duplication changes only block identit
   assert.notEqual(copy.id, shared.id);
   assert.equal(copy.data.resource, shared.data.resource);
 });
+
+test("Markdown annotations, checklists, and basic tables round-trip", () => {
+  const source = [
+    "[Route reference](https://example.com/reference)",
+    "> Walk the **ridge** before dusk.",
+    "~~~js\nconst note = 1;\n~~~",
+    "- [x] Mark the north path\n- [ ] Review the slope",
+    "| View | Study |\n| :--- | ---: |\n| Ridge | `A-1` |\n| West | Light \\| shade |",
+  ].join("\n\n");
+  const doc = parseMarkdown(source);
+  assert.deepEqual(doc.content.content.map(node => node.type.name),
+    ["paragraph", "blockquote", "code_block", "bullet_list", "table"]);
+  assert.equal(doc.child(3).firstChild.attrs.checked, true);
+  assert.equal(doc.child(3).lastChild.attrs.checked, false);
+  assert.ok(parseMarkdown(serializeMarkdown(doc)).eq(doc));
+});
+
+test("freeform rotation survives layout conversion", () => {
+  const data = note();
+  convertLayout(data.root, "freeform");
+  const first = data.root.children[0];
+  first.placement.free.rotation = 35;
+  const original = structuredClone(first.placement.free);
+  convertLayout(data.root, "grid");
+  convertLayout(data.root, "freeform");
+  assert.deepEqual(first.placement.free, original);
+  assert.equal(validateDocument(data), data);
+});
