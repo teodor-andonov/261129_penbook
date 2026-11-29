@@ -45,6 +45,7 @@ export const freeform = {
     for (const child of block.children) {
       const item = child.placement?.free;
       if (item && (!Number.isFinite(item.x) || !Number.isFinite(item.y)
+        || (item.rotation !== undefined && !Number.isFinite(item.rotation))
         || !Number.isFinite(item.width) || item.width <= 0
         || !Number.isFinite(item.height) || item.height <= 0)) throw new Error("Invalid freeform placement.");
     }
@@ -63,6 +64,7 @@ export const freeform = {
     host.style.top = (item.y - bounds.top + (block.padding ?? 0)) + "px";
     host.style.width = item.width + "px";
     host.style.height = item.height + "px";
+    if (item.rotation) host.style.transform = "rotate(" + item.rotation + "deg)";
   },
 };
 
@@ -83,7 +85,7 @@ export const canvasView = {
 export function moveFreeBlock(block, index, change) {
   const placement = { ...freePlacement(block, index) };
   for (const [key, delta] of Object.entries(change)) {
-    placement[key] += delta;
+    placement[key] = (placement[key] ?? 0) + delta;
     if (key === "width" || key === "height") placement[key] = Math.max(20, placement[key]);
   }
   block.placement ??= {};

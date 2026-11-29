@@ -1,11 +1,11 @@
 import { contentModules, layouts } from "./document.js";
-import { changeStack, cloneBlock, createContainer, createContent, labelBlock, locate, reorderBlocks, transferBlocks } from "./blocks.js";
+import { changeStack, cloneBlock, labelBlock, locate, reorderBlocks } from "./blocks.js";
 import { convertLayout, freePlacement, sizeModes } from "./spatial.js";
 
 const byId = id => document.getElementById(id);
 
 export function renderComposition({
-  root, activeId, selectedIds, select, selectNext, changeDocument, report, newContainer, commands,
+  root, activeId, selectedIds, select, selectNext, changeDocument, report, commands, insert, place, move, arrange,
 }) {
   const entry = locate(root, activeId) ?? locate(root, root.id);
   const tree = byId("hierarchy");
@@ -34,6 +34,29 @@ export function renderComposition({
     button.setAttribute("aria-current", selectedIds.includes(block.id));
     button.onclick = event => {
       select(block.id, event.shiftKey);
+    };
+    button.draggable = depth > 0;
+    button.ondragstart = event => {
+      event.dataTransfer.setData("application/x-penbook-tree", block.id);
+      event.dataTransfer.effectAllowed = "move";
+    };
+    button.ondragover = event => {
+      if (!event.dataTransfer.types.includes("application/x-penbook-tree")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      button.dataset.dropTarget = block.children && !event.shiftKey ? "inside" : "before";
+    };
+    button.ondragleave = () => { delete button.dataset.dropTarget; };
+    button.ondrop = event => {
+      const id = event.dataTransfer.getData("application/x-penbook-tree");
+      if (!id) return;
+      event.preventDefault();
+      const inside = button.dataset.dropTarget === "inside";
+      delete button.dataset.dropTarget;
+      if (id === block.id) return;
+      const parent = locate(root, block.id).parent;
+      if (inside || parent) move(selectedIds.includes(id) ? selectedIds : [id],
+        inside ? block.id : parent.id, inside ? undefined : block.id);
     };
     if (tree.children[position] !== button) tree.insertBefore(button, tree.children[position] ?? null);
     position += 1;
@@ -86,24 +109,35 @@ export function renderComposition({
     return button;
   }
 
-  const insert = document.createElement("select");
-  insert.dataset.control = "Block to add";
-  insert.setAttribute("aria-label", "Block to add");
+  const insertType = document.createElement("select");
+  insertType.dataset.control = "Block to add";
+  insertType.setAttribute("aria-label", "Block to add");
   for (const [type, module] of contentModules) {
-    if (module.create) insert.add(new Option(module.label, type));
+    if (module.create) insertType.add(new Option(module.label, type));
   }
-  for (const layout of layouts.keys()) insert.add(new Option(layout + " container", "container:" + layout));
-  toolbar.append(insert);
-  action("Add block", () => {
-    const block = insert.value.startsWith("container:")
-      ? { ...createContainer(insert.value.slice("container:".length)), ...newContainer }
-      : createContent(insert.value, contentModules.get(insert.value));
-    changeDocument(data => {
-      const selection = locate(data.root, entry.block.id);
-      (selection.block.children ? selection.block : selection.parent).children.push(block);
-      selectNext([block.id]);
-    });
-  }, toolbar).classList.add("primary");
+  for (const layout of layouts.keys()) insertType.add(new Option(layout + " container", "container:" + layout));
+  toolbar.append(insertType);
+  action("Add block", () => insert(insertType.value), toolbar).classList.add("primary");
+  const target = entry.block.children ? entry.block : entry.parent;
+  if (target.layout === "freeform" || entry.parent?.layout === "freeform") {
+    action("Place on canvas", () => place(insertType.value), toolbar);
+  }
+  if (entry.parent?.layout.endsWith("flow") && !entry.block.children) {
+    action("Insert before", () => insert(insertType.value, { before: entry.block.id }), toolbar);
+  }
+  if (entry.parent?.layout === "freeform" && selectedIds.length > 1) {
+    for (const label of ["Align left", "Align centers", "Align right", "Align top", "Align middles", "Align bottom",
+      "Distribute horizontally", "Distribute vertically", "Group blocks"]) {
+      commands.register("compose:" + label, { label, group: "composition", run: () => arrange(label) });
+    }
+    const alignment = document.createElement("select");
+    alignment.setAttribute("aria-label", "Align, distribute or group");
+    alignment.append(new Option("Arrange…", ""));
+    for (const label of ["Align left", "Align centers", "Align right", "Align top", "Align middles", "Align bottom",
+      "Distribute horizontally", "Distribute vertically", "Group blocks"]) alignment.add(new Option(label));
+    alignment.onchange = () => { if (alignment.value) arrange(alignment.value); };
+    toolbar.append(alignment);
+  }
 
   startGroup("Block");
   field("Block name", entry.block.label, ({ block }, value) => { block.label = value; }, undefined, true);
@@ -123,10 +157,6 @@ export function renderComposition({
           ? "Placed blocks row by row in reading order." : "Layout changed. Reading order is unchanged."));
       }
     }, [...layouts.keys()], true);
-    const layoutNote = document.createElement("p");
-    layoutNote.className = "help full-width";
-    layoutNote.textContent = "Conversion keeps reading order. Grid assigns new cells. Returning to freeform restores saved positions.";
-    group.append(layoutNote);
     number("Gap", "gap");
     number("Padding", "padding");
     field("Alignment", entry.block.align, ({ block }, value) => {
@@ -143,7 +173,7 @@ export function renderComposition({
   }
   if (entry.parent?.layout === "freeform") {
     startGroup("Placement");
-    for (const [key, label] of [["x", "X"], ["y", "Y"], ["width", "Placed width"], ["height", "Placed height"]]) {
+    for (const [key, label] of [["x", "X"], ["y", "Y"], ["width", "Placed width"], ["height", "Placed height"], ["rotation", "Rotation"]]) {
       field(label, freePlacement(entry.block, entry.index)[key], ({ block, index }, value) => {
         if (value === "") return;
         const placement = { ...freePlacement(block, index), [key]: Number(value) };
@@ -216,10 +246,7 @@ export function renderComposition({
       target.setAttribute("aria-label", "Destination container");
       for (const block of targets) target.add(new Option(labelBlock(block, contentModules), block.id));
       group.append(target);
-      action("Move into container", () => edit((_, data) => {
-        const ids = locate(data.root, activeId).parent.children.map(item => item.id).filter(id => selectedIds.includes(id));
-        transferBlocks(data.root, ids, target.value);
-      })).classList.add("full-width");
+      action("Move into container", () => move(selectedIds, target.value)).classList.add("full-width");
     }
   }
 

@@ -182,19 +182,32 @@ button kbd { margin-inline-start: 4px; }
 .canvas-frame { width: 100%; height: 100%; }
 .canvas-frame > .paper { margin: 0; transform-origin: top left; }
 [data-manipulate] { touch-action: none; cursor: move; }
-[data-manipulate] > [data-resize] {
+[data-manipulate] > [data-handle] {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 15px;
-  height: 15px;
+  z-index: 4;
+  width: 10px;
+  height: 10px;
   box-sizing: border-box;
-  border: 2px solid var(--surface);
-  border-radius: 3px 0 0;
+  border: 1px solid var(--accent-foreground);
+  border-radius: 3px;
   background: var(--accent);
-  cursor: nwse-resize;
-  z-index: 1;
 }
+[data-handle="nw"], [data-handle="n"], [data-handle="ne"] { top: 0; }
+[data-handle="sw"], [data-handle="s"], [data-handle="se"] { bottom: 0; }
+[data-handle="nw"], [data-handle="w"], [data-handle="sw"] { left: 0; }
+[data-handle="ne"], [data-handle="e"], [data-handle="se"] { right: 0; }
+[data-handle="n"], [data-handle="s"], [data-handle="rotate"] { left: calc(50% - 5px); }
+[data-handle="e"], [data-handle="w"] { top: calc(50% - 5px); cursor: ew-resize; }
+[data-handle="n"], [data-handle="s"] { cursor: ns-resize; }
+[data-handle="nw"], [data-handle="se"] { cursor: nwse-resize; }
+[data-handle="ne"], [data-handle="sw"] { cursor: nesw-resize; }
+[data-handle="rotate"] { top: -17px; cursor: grab; border-radius: 50% !important; }
+[data-gesture-overlay] { position: absolute; pointer-events: none; z-index: 2147483647; }
+[data-gesture-overlay="marquee"] { border: 1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+[data-gesture-overlay="guide"] { outline: 1px dashed var(--accent); }
+#workspace[data-placing], #workspace[data-placing] [data-manipulate] { cursor: crosshair; }
+[data-tree-id][data-drop-target="inside"] { outline: 1px solid var(--accent); }
+[data-tree-id][data-drop-target="before"] { box-shadow: inset 0 2px var(--accent); }
 #workspace[data-panning] { cursor: grabbing; }
 #workspace[data-panning] [data-manipulate] { cursor: grabbing; }
 
@@ -338,3 +351,13 @@ dialog fieldset label { display: inline-flex; gap: 4px; align-items: center; mar
 .panel-grip:hover, .panel-grip:focus-visible { background: var(--line); }
 :root[data-focus-workspace] .workspace-header :is(.file-tools,.command-bar,#commands,#preset-settings,#theme-toggle),
 :root[data-focus-workspace] .work-area .side-panel { display: none; }
+
+[data-cropping] .image-frame { cursor: grab; touch-action: none; outline: 1px dashed var(--accent); outline-offset: -1px; }
+[data-cropping] img { pointer-events: none; }
+.svg-block[data-vector-tool] { touch-action: none; }
+.svg-block[data-vector-tool]:not([data-vector-tool="select"]) { cursor: crosshair; }
+.vector-selection { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 3; pointer-events: none; }
+.vector-grip { fill: var(--surface); stroke: var(--accent); cursor: nwse-resize; }
+.module-tools input { width: 7.5em; min-height: 28px; box-sizing: border-box; }
+.module-tools input[type="number"] { width: 4em; }
+.module-tools input[type="color"] { width: 28px; padding: 2px; }

@@ -1,3 +1,5 @@
+import { installCompositionGestures, paintHandles } from "./composition-gestures.js";
+import { arrangeSelection, bindBlockClipboard, insertBlock, transferSelection } from "./composition-actions.js";
 import { installWorkspaceChrome } from "./workspace-chrome.js";
 import "./app.css";
 import "./setup.js";
@@ -9,7 +11,7 @@ import { createPaperRenderer, framePaper, pageBlocks } from "./presentation.js";
 import { builtInPresets, configuredDocument, newPage } from "./presets.js";
 import { bindPresetControls, bindCommandPalette, createCommands } from "./workspace-controls.js";
 import { locate } from "./blocks.js";
-import { moveFreeBlock } from "./spatial.js";
+import { bindImageTransfer } from "./visual-modules.js";
 import { renderComposition } from "./composition-panel.js";
 
 const byId = id => document.getElementById(id);
@@ -38,7 +40,7 @@ let activeId;
 let editingMode = "content";
 let spatialView = "scroll";
 let selectedIds = [];
-let gesture;
+let placeType;
 const camera = { x: 0, y: 0, zoom: 1, page: 0 };
 let source = null;
 let destination;
@@ -178,31 +180,66 @@ function activate(id, extend = false, preserve = false) {
     }) ?? []),
   ];
   commands.clear("module");
-  visibleModuleControls = controls.map(control => {
-    const button = document.createElement("button");
-    button.textContent = control.label;
-    button.addEventListener("mousedown", event => event.preventDefault());
-    commands.bind("module:" + control.label, button, control.run, { group: "module" });
-    return [button, control];
-  });
-  moduleTools.replaceChildren(...visibleModuleControls.map(([button]) => button));
+  visibleModuleControls = [];
+  const grouped = new Map();
+  const nodes = [];
+  for (const control of controls) {
+    const { label, group, kind } = control;
+    if (group) {
+      if (!grouped.has(group)) {
+        const select = document.createElement("select");
+        select.setAttribute("aria-label", group);
+        select.append(new Option(group + "…", ""));
+        select.addEventListener("mousedown", event => {
+          if (event.target !== select) event.preventDefault();
+        });
+        select.onchange = () => {
+          const id = select.value;
+          select.value = "";
+          commands.run(id);
+        };
+        grouped.set(group, select);
+        nodes.push(select);
+      }
+      const id = "module:" + label;
+      grouped.get(group).append(new Option(label, id));
+      commands.register(id, { label, group: "module", run: control.run });
+    } else if (kind) {
+      const field = document.createElement("input");
+      field.type = kind;
+      field.value = control.value?.() ?? "";
+      field.title = label;
+      field.setAttribute("aria-label", label);
+      field.placeholder = label;
+      field.addEventListener("change", () => control.run(field.value));
+      nodes.push(field);
+    } else {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.addEventListener("mousedown", event => event.preventDefault());
+      commands.bind("module:" + label, button, control.run, { group: "module" });
+      visibleModuleControls.push([button, control]);
+      nodes.push(button);
+    }
+  }
+  moduleTools.replaceChildren(...nodes);
   refreshModuleTools();
-  workspace.querySelector("[data-resize]")?.remove();
+  workspace.querySelectorAll("[data-handle]").forEach(node => node.remove());
   for (const host of workspace.querySelectorAll("[data-block-id]")) {
     const selecting = currentView === "edit" && editingMode === "composition";
     if (selecting && selectedIds.includes(host.dataset.blockId)) host.dataset.selected = "true";
     else delete host.dataset.selected;
-    const movable = selecting && host.parentElement.classList.contains("freeform");
+    const movable = selecting && host.dataset.blockId !== history.current.root.id;
     host.toggleAttribute("data-manipulate", movable);
-    if (movable && host.dataset.blockId === activeId) {
-      const handle = document.createElement("span");
-      handle.dataset.resize = "";
-      handle.title = "Drag to resize";
-      host.append(handle);
-    }
+    if (movable && host.dataset.blockId === activeId) paintHandles(host);
   }
   if (editingMode === "composition" && currentView === "edit") renderComposition({
-    root: history.current.root, activeId, selectedIds, report, changeDocument, newContainer: activePreset.newContainer, commands,
+    root: history.current.root, activeId, selectedIds, report, changeDocument, commands,
+    insert: addBlock,
+    place: type => { placeType = type; workspace.dataset.placing = ""; workspace.focus({ preventScroll: true }); },
+    move: (ids, target, before) => transferSelection(workspace, history.current.root, changeDocument, report, ids, target, before),
+    arrange: operation => arrangeSelection(history.current.root, changeDocument, activeId, selectedIds, operation,
+      ids => { selectedIds = ids; activeId = ids.at(-1); }),
     select(id, extend) {
       const page = spatialView === "paged" ? pageBlocks(history.current.root).findIndex(candidate => locate(candidate, id)) : -1;
       activate(id, extend);
@@ -301,6 +338,11 @@ function renderView() {
     const contentMode = currentView === "edit" && editingMode === "content";
     const paper = paperRenderer.render(history.current, contentMode ? (host, block, module) => {
       const editor = module.mountEditor(host, block.data, {
+        resources: () => history.current.resources ?? {},
+        update: change => changeBlock(block.id, change),
+        report,
+        editSource: () => switchView("source", block.id),
+        rebuildTools: () => { if (activeId === block.id) activate(block.id, false, true); },
         commit: (markdown, typing) => commitBlock(block.id, module, markdown, typing),
         activate: () => { if (activeId !== block.id) activate(block.id); },
         undo: () => stepHistory("undo"),
@@ -326,7 +368,7 @@ function renderView() {
         delete host.dataset.selected;
         delete host.dataset.manipulate;
       }
-      workspace.querySelector("[data-resize]")?.remove();
+      workspace.querySelectorAll("[data-handle]").forEach(node => node.remove());
     }
   }
   workspace.scrollTo(scroll.x, scroll.y);
@@ -374,6 +416,7 @@ function fitCamera(onlyOverflow = false) {
 let sourceSelection;
 
 function switchView(next, selection) {
+  clearPlacement();
   if (next === currentView || !discardDraft()) return;
   const sourceBefore = currentView === "source";
   if (!sourceBefore) {
@@ -535,7 +578,7 @@ function save(formatName, target) {
 }
 
 workspace.addEventListener("click", event => {
-  if (currentView !== "edit") return;
+  if (currentView !== "edit" || workspace.hasAttribute("data-gesture-click")) return;
   const hit = event.target.closest("[data-block-id]");
   if (!hit) return;
   if (event.target.closest("a")) event.preventDefault();
@@ -553,6 +596,7 @@ function loadDocument(data, file) {
   const next = new DocumentHistory(data, !!file);
   paperRenderer.destroy();
   history = next;
+  clearPlacement();
   destination = file;
   syncActivePreset(data.preset);
   currentView = "edit";
@@ -620,96 +664,19 @@ workspace.addEventListener("wheel", event => {
   zoom(event.deltaY > 0 ? .9 : 1.1, event);
 }, { passive: false });
 
-workspace.addEventListener("pointerdown", event => {
-  if (currentView === "source" || gesture) return;
-  const node = event.target.closest("[data-block-id]");
-  if (spatialView === "canvas" && (event.button === 1 || (event.button === 0 && (event.altKey || !node)))) {
-    gesture = { kind: "pan", x: camera.x, y: camera.y, startX: event.clientX, startY: event.clientY };
-    workspace.setAttribute("data-panning", "");
-  } else if (currentView === "edit" && editingMode === "composition" && event.button === 0
-      && !event.shiftKey && node?.hasAttribute("data-manipulate")) {
-    const id = node.dataset.blockId;
-    if (!selectedIds.includes(id)) activate(id);
-    const resize = event.target.hasAttribute("data-resize");
-    const moved = resize ? [node] : [...node.parentElement.children]
-      .filter(sibling => selectedIds.includes(sibling.dataset.blockId));
-    gesture = { kind: "block", node, id, startX: event.clientX, startY: event.clientY,
-      resize, moved: moved.map(item => ({
-        node: item, left: Number.parseFloat(item.style.left), top: Number.parseFloat(item.style.top),
-      })), width: node.offsetWidth, height: node.offsetHeight,
-      originalWidth: node.style.width, originalHeight: node.style.height };
-  } else return;
-  event.preventDefault();
-  gesture.pointerId = event.pointerId;
-  workspace.setPointerCapture(event.pointerId);
+installCompositionGestures({
+  workspace, camera, updateCamera, changeDocument, activate, report,
+  root: () => history.current.root, selected: () => selectedIds,
+  state: () => ({ currentView, editingMode, spatialView, placeType }),
+  place(point) { const type = placeType; clearPlacement(); addBlock(type, point); },
+  select(ids) { selectedIds = ids; activate(ids.at(-1), false, true); },
 });
-
-workspace.addEventListener("pointermove", event => {
-  if (gesture?.pointerId !== event.pointerId) return;
-  const x = event.clientX - gesture.startX;
-  const y = event.clientY - gesture.startY;
-  if (gesture.kind === "pan") {
-    camera.x = gesture.x + x;
-    camera.y = gesture.y + y;
-    updateCamera();
-    return;
-  }
-  const factor = spatialView === "canvas" ? camera.zoom : 1;
-  gesture.dx = Math.round(x / factor);
-  gesture.dy = Math.round(y / factor);
-  const { node, dx, dy } = gesture;
-  if (gesture.resize) {
-    node.style.width = Math.max(20, gesture.width + dx) + "px";
-    node.style.height = Math.max(20, gesture.height + dy) + "px";
-  } else {
-    for (const item of gesture.moved) {
-      item.node.style.left = (item.left + dx) + "px";
-      item.node.style.top = (item.top + dy) + "px";
-    }
-  }
-});
-
-function endGesture(event, canceled) {
-  if (gesture?.pointerId !== event.pointerId) return;
-  const finished = gesture;
-  gesture = undefined;
-  if (finished.kind === "pan") {
-    workspace.removeAttribute("data-panning");
-    if (canceled) {
-      camera.x = finished.x;
-      camera.y = finished.y;
-      updateCamera();
-    }
-    return;
-  }
-  if (!finished.dx && !finished.dy) return;
-  if (canceled) {
-    finished.node.style.width = finished.originalWidth;
-    finished.node.style.height = finished.originalHeight;
-    for (const item of finished.moved) {
-      item.node.style.left = item.left + "px";
-      item.node.style.top = item.top + "px";
-    }
-    return;
-  }
-  const { id, dx, dy, resize, moved } = finished;
-  const ids = new Set(moved.map(item => item.node.dataset.blockId));
-  if (!changeDocument(data => {
-    const parent = locate(data.root, id)?.parent;
-    if (parent?.layout !== "freeform") return;
-    for (const [index, block] of parent.children.entries()) {
-      if (ids.has(block.id)) moveFreeBlock(block, index, resize ? { width: dx, height: dy } : { x: dx, y: dy });
-    }
-  })) renderView();
-}
-workspace.addEventListener("pointerup", event => endGesture(event, false));
-workspace.addEventListener("pointercancel", event => endGesture(event, true));
-workspace.addEventListener("lostpointercapture", event => endGesture(event, true));
 
 for (const [id, mode] of [["compose", "composition"], ["content", "content"]]) {
   commands.bind(id, byId(id), () => {
     if (currentView !== "edit" || editingMode === mode) return;
     editingMode = mode;
+    clearPlacement();
     renderView();
   });
 }
@@ -769,6 +736,7 @@ workspace.addEventListener("keydown", event => {
 
 document.addEventListener("keydown", event => {
   if (event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
+  if (event.key === "Escape" && placeType) { clearPlacement(); return; }
   if (event.key === "Escape" && explorerOpen && !event.target.closest(".ProseMirror, textarea, input, select")) {
     byId("close-files").click();
     return;
@@ -859,6 +827,31 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
     .then(() => { byId("offline-state").textContent = "Ready offline"; })
     .catch(() => { byId("offline-state").textContent = "Offline setup unavailable"; });
 }
+
+function clearPlacement() {
+  placeType = undefined;
+  workspace.removeAttribute("data-placing");
+}
+
+function addBlock(type, point, prepare) {
+  insertBlock({
+    workspace, root: history.current.root, changeDocument, activeId, type, point, prepare,
+    defaults: activePreset.newContainer, select: ids => { selectedIds = ids; activeId = ids.at(-1); },
+  });
+}
+
+bindBlockClipboard({
+  workspace, current: () => history.current, composition: () => currentView === "edit" && editingMode === "composition",
+  active: () => activeId, selected: () => selectedIds, changeDocument, report,
+  select: ids => { selectedIds = ids; activeId = ids.at(-1); },
+});
+
+bindImageTransfer({
+  workspace, state: () => ({ enabled: currentView === "edit" && !hasDraft(),
+    content: editingMode === "content", owner: history, root: history.current.root, activeId }),
+  insert: (point, prepare) => addBlock("image", point, prepare),
+  replace: changeBlock, report,
+});
 
 installWorkspaceChrome(commands);
 renderView();
