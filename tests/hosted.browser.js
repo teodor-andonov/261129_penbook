@@ -24,6 +24,8 @@ async page => {
   try {
     await page.reload();
     await page.waitForFunction(() => !navigator.onLine && !!navigator.serviceWorker.controller);
+    check((await page.locator("#mode-state").textContent()).includes(hosted.status),
+      "Offline reload serves the same tested build");
     await page.getByRole("button", { name: "Files", exact: true }).click();
     for (const [name, title] of [
       ["Research note", "Observations from the west ridge"],

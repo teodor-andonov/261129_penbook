@@ -23,6 +23,10 @@ The 0.2.0 milestone adds direct authoring to the standalone editor. The built-in
 - Test Windows picker cancellation, ordinary local folder access and re-grant after revocation, and a conflict caused by a second application editing the same file.
 - Install Penbook, close the browser, go offline, then launch the installed app and reopen a local file. Try physical pen and touch on a drawing and on the canvas.
 
+## GitHub Pages
+
+The 0.2.0 release commit `9a7afdc4f2cc52cb0c6beb868db18a19dc68221b` completed the existing Pages workflow. A fresh Chromium session showed the release commit in the status bar, loaded the manifest and both launcher icons, and confirmed the installed start URL and service-worker scope under `/261129_penbook/`. With network access disabled, the hosted app reloaded and opened the five creative examples from its cache. [Deployment run](https://github.com/teodor-andonov/261129_penbook/actions/runs/46263441636) · [Live app](https://teodor-andonov.github.io/261129_penbook/)
+
 ## Reproduce
 
 Run the dev server for `stage1`, `composition`, `workspace`, `redesign`, and `timings`. Use production preview for `authoring`, `autosave`, `offline`, and `hosted`. Use a fresh Chrome session for each browser script. The hosted check accepts `?expect=<short-commit>` on the Pages URL and checks the displayed commit, service-worker scope, manifest, launcher icons, offline reload, and five cached editable examples.
