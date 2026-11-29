@@ -2,7 +2,7 @@
 
 ## Docs
 
-- [PROTOTYPE 01](docs/PENBOOK_PROTOTYPE_01.md) defines current implementation scope and acceptance. Implement only the active brief and flag conflicts.
+- [PROTOTYPE 02](docs/PENBOOK_PROTOTYPE_02.md) defines current implementation scope and acceptance. Follow its limited reading policy. Consult only relevant excerpts of the founding documents when needed.
 - [ARCHITECTURE](docs/PENBOOK_ARCHITECTURE.md) records the living system definition and decision status.
 - [VISION](docs/PENBOOK_VISION.md) records durable product intent and non-goals. Read it when requested for high-level work or scoping.
 - Use `docs/YYMMDD_*.md` for working plans and other transient notes.
@@ -13,7 +13,7 @@
 - Penbook is experimental personal app for now, not a production software.
 - All current documents are disposable test material. Refactor, replace schemas and break compatibility when useful; no migrations or legacy workarounds until explicitly requested. Maintain a format identifier and document the current schema.
 
-- Start Prototype 01 independently. Earlier A/B tests and other applications are references, not codebases to extend or migrate. Do not change unrelated repositories or prototypes.
+- Extend the standalone Penbook repository in place. Do not inspect or change Testlab, the A/B experiments, or unrelated repositories.
 - No need to read other references such as chats, my github repos or else unless asked.
 
 - Work through major scope and design choices with the user, explain practical trade-offs, and settle prototype plans together before implementing them.
