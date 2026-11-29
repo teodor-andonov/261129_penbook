@@ -1,18 +1,14 @@
 # Penbook
 
-Stage 1 is a local editor for small Markdown notes. Use desktop Chromium with Node.js 22.12 or newer.
+Penbook Prototype 01 is a local, file-first editor for notes, boards, fixed sheets, and paged notebooks. Use desktop Chromium with Node.js 22.12 or newer.
 
-    npm ci
-    npm run dev
+```powershell
+npm ci
+npm run dev
+```
 
-http://127.0.0.1:5173/
+Open the localhost address printed by Vite, usually http://127.0.0.1:5173/. Choose **Files** to open one of the five editable demos. **Content** edits the material inside a block. **Composition** selects, sizes, and arranges blocks. Use **Save as…** to create a disposable HTML or JSON copy. Saved HTML opens directly in a regular browser.
 
-Open the localhost URL printed by Vite. Select **Open** and choose [workshop-follow-up.html](public/demos/workshop-follow-up.html) or the equivalent [JSON note](public/demos/workshop-follow-up.json).
+For offline authoring and app installation, run `npm run build` followed by `npm run preview` and open the new localhost address. **Ready offline** shows when the browser has cached the production app.
 
-1. Click at the end of the heading in **Edit** and type “ draft”. Choose **Heading 2**, then undo and redo with Ctrl+Z and Ctrl+Shift+Z.
-2. Select “Send” in the first paragraph and choose **Bold**. Open **Source** to see the heading marker and `**Send**`. Use **Preview** to read the note.
-3. Choose **Save as… → HTML** and save a disposable copy. Open the copy directly in your browser, then reopen it in Penbook and check the styling. Use **Save as… → JSON** to try the readable source format.
-
-**Save** writes to the opened or last saved file when Chromium grants a handle. When the required picker API is unavailable, Penbook uses file input or requests a download. A download creates a copy, with unsaved changes still shown until you reopen it or save successfully through a handle.
-
-Run `npm test` for the model tests and `npm run build` for the static app in `dist/`. See the [Stage 1 implementation and verification record](docs/261128_stage_1.md) for the schema, source-only edit steps, and browser checks.
+Run `npm test` for model tests. See the [Prototype 01 review](docs/261129_prototype_01_review.md) for the hands-on checklist, implementation choices, and acceptance evidence.
