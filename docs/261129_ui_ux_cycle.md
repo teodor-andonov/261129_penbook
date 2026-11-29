@@ -10,21 +10,22 @@ Make Penbook comfortable to use for everyday editing. Keep the document in view 
 
 See the [Prototype 01 audit](261129_prototype_01_audit.md) for test results and design findings.
 
+## Editing modes
+
+Keep persistent Content and Composition modes on boards and sheets. In Content, click directly into successive text blocks to type and show the selected block's content tools. In Composition, click to select a block, move and resize freeform blocks, and use grid controls on sheets. Keep the current mode easy to see and switch.
+
+When switching modes, the proposed behaviour is to keep the current block, page and zoom in view. Treat editing focus and block selection as separate so the app can return to the same block without losing the user's place.
+
 ## Proposed direction
 
 Give the document most of the space. Put file and save actions in one predictable place. Show editing tools near the work and show detailed properties when they are needed.
 
 Start with the Field station moodboard. Walk through adding a photo, placing and resizing it, editing the nearby Material notes, and undoing those changes. Use the architectural sheet to check that the same controls let you reach covered blocks through the hierarchy and adjust their grid position. Use the workshop note and paged notebook later to check how the design feels when writing continuously.
 
-### How to edit a selected block
+### Dark appearance
 
-The current app has a document-wide choice between Composition and Content. The [agreed architecture](PENBOOK_ARCHITECTURE.md#61-two-persistent-editing-modes) calls for a persistent mode so people can write across blocks without repeatedly entering an editor.
-
-For boards and sheets, consider one workspace with editing on the selected block. Click a block to select it. For a text block, use Edit text, double-click, or press Enter to edit in place. Escape returns focus to the same selected block. Keep the hierarchy and properties available, with actions that fit the selection. Freeform blocks can be dragged and resized. Grid blocks still follow the sheet's grid.
-
-This proposal would change how board and sheet editing starts. Keep a direct writing path for notes and notebooks as a design constraint. The current persistent modes remain a candidate if frequent edits across multiple blocks are more important on boards and sheets too.
+Consider two ways to use dark mode in the editor. Dark tools with the document's original paper make it easy to judge the sheet as it will appear when shared. Dark tools and dark paper reduce glare across the workspace. In the second option, the default paper and automatic text colour would follow the theme. Photos, SVGs, authored colours and saved HTML would keep their own appearance.
 
 ## Open questions
 
-- For boards and sheets, should opening a block's editor be a local action, or should a persistent Content mode make every text block ready for typing?
-- Should dark mode change the paper where you work, as well as the controls? How should the app indicate the saved appearance?
+- Should dark mode turn the default editing paper dark as well, or should it keep the document's original paper visible?
