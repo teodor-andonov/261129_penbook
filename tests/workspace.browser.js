@@ -35,6 +35,7 @@ async page => {
 
   await open("public/demos/moodboard.html");
   check(await page.locator("#spatial-view").inputValue() === "canvas", "A board opens in canvas composition mode");
+  await button("Reset camera").click();
   await page.evaluate(() => { window.keptBlock = document.querySelector('[data-block-id="board-brief"]'); });
   await button("Evening approach").click();
   const image = block("board-landscape");

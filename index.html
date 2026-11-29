@@ -5,56 +5,67 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="./icons/penbook-192.png">
   <link rel="manifest" href="./app.webmanifest">
-  <meta name="theme-color" content="#fbfbf6">
+  <meta name="theme-color" content="#f7f7f8">
   <title>Penbook</title>
 </head>
 <body>
   <header class="app-bar">
     <div class="identity">
-      <span class="brand">Penbook</span>
-      <span id="document-title"></span>
+      <span class="brand"><span class="brand-mark" aria-hidden="true"></span>Penbook</span>
+      <span id="document-title" aria-label="Document title"></span>
     </div>
     <div class="file-tools" role="group" aria-label="File">
-      <button id="files" aria-expanded="false">Files</button>
+      <button id="files" aria-controls="explorer" aria-expanded="false">Files</button>
       <button id="new">New</button>
       <button id="open">Open</button>
-      <button id="save">Save</button>
+      <button id="save" class="primary">Save</button>
       <button id="save-as">Save as…</button>
-      <button id="preset-settings">Presets</button>
-      <button id="commands">Commands</button>
     </div>
-    <nav class="view-tools" aria-label="Document view">
+    <div class="app-tools" role="group" aria-label="App settings and commands">
+      <button id="preset-settings">Presets</button>
+      <button id="commands" title="Search commands (Ctrl or Command + K)">Commands <kbd aria-hidden="true">Ctrl K</kbd></button>
+      <button id="theme-toggle" title="Switch app appearance">Dark theme</button>
+    </div>
+  </header>
+  <div class="command-bar" id="command-bar">
+    <nav class="view-tools segmented" aria-label="Document view">
       <button data-view="edit">Edit</button>
       <button data-view="source">Source</button>
       <button data-view="preview">Preview</button>
     </nav>
-  </header>
-  <div class="command-bar" id="command-bar">
-    <div class="history-tools" role="group" aria-label="History">
-      <button id="undo">Undo</button>
-      <button id="redo">Redo</button>
-    </div>
-    <div class="mode-tools" role="group" aria-label="Editing mode">
+    <div class="mode-tools segmented" role="group" aria-label="Editing mode">
       <button id="compose">Composition</button>
       <button id="content">Content</button>
     </div>
+    <div class="history-tools" role="group" aria-label="History">
+      <button id="undo" title="Undo (Ctrl or Command + Z)">Undo</button>
+      <button id="redo" title="Redo (Ctrl or Command + Shift + Z)">Redo</button>
+    </div>
+    <div class="panel-tools" role="group" aria-label="Workspace panels">
+      <button id="toggle-blocks" aria-controls="hierarchy-panel" aria-expanded="false">Blocks</button>
+      <button id="toggle-properties" aria-controls="properties" aria-expanded="false">Properties</button>
+    </div>
+  </div>
+  <div class="context-bar" id="context-bar">
+    <div id="composition-tools" class="composition-tools" role="group" aria-label="Composition actions" hidden></div>
+    <div class="module-tools" id="module-tools" role="group" aria-label="Content tools"></div>
     <div class="spatial-tools" role="group" aria-label="Spatial view">
       <label>View <select id="spatial-view"><option value="scroll">Scroll</option><option value="canvas">Canvas</option><option value="paged">Paged</option></select></label>
       <span id="camera-tools" hidden>
         <button id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-level"></output>
-        <button id="zoom-in" aria-label="Zoom in">+</button><button id="reset-camera">Reset camera</button>
+        <button id="zoom-in" aria-label="Zoom in">+</button><button id="fit-camera">Fit</button><button id="reset-camera" title="Reset position and zoom">Reset camera</button>
       </span>
       <span id="page-tools" hidden>
         <button id="previous-page" aria-label="Previous page">‹</button><output id="page-number"></output>
         <button id="next-page" aria-label="Next page">›</button><button id="add-page">Add page</button>
       </span>
     </div>
-    <div class="module-tools" id="module-tools" role="group" aria-label="Text formatting"></div>
   </div>
   <div class="work-area">
-    <aside id="explorer" aria-label="Files" hidden>
+    <aside id="explorer" class="side-panel" aria-label="Files" hidden>
+      <header class="panel-header"><h2>Files</h2><button class="close-panel" id="close-files" aria-label="Close Files">×</button></header>
       <section>
-        <h2>Local workspace</h2>
+        <h3>Local workspace</h3>
         <div class="explorer-actions">
           <button id="choose-folder">Choose folder…</button>
           <button id="refresh-folder" hidden>Refresh</button>
@@ -62,26 +73,31 @@
           <button id="import">Import…</button>
           <button id="download">Download…</button>
         </div>
-        <p id="folder-name"></p>
+        <p id="folder-name">Choose a folder to work with local documents.</p>
         <div id="folder-files"></div>
       </section>
-      <section><h2>Demos</h2><div id="demo-files"></div></section>
+      <section><h3>Demos</h3><div id="demo-files"></div></section>
     </aside>
-    <aside id="sidebar" aria-label="Composition" hidden>
-      <section id="hierarchy-panel"><h2>Hierarchy</h2><div id="hierarchy"></div></section>
-      <section id="properties"><h2>Properties</h2><div id="fields"></div></section>
+    <aside id="hierarchy-panel" class="side-panel" aria-label="Blocks" hidden>
+      <header class="panel-header"><h2>Blocks</h2><button id="close-blocks" class="close-panel" aria-label="Collapse Blocks">×</button></header>
+      <div id="hierarchy"></div>
     </aside>
-    <main id="workspace"></main>
+    <main id="workspace" tabindex="-1" aria-label="Document workspace"></main>
+    <aside id="properties" class="side-panel" aria-label="Properties" hidden>
+      <header class="panel-header"><h2>Properties</h2><button id="close-properties" class="close-panel" aria-label="Collapse Properties">×</button></header>
+      <div id="fields"></div>
+    </aside>
   </div>
   <footer class="app-status">
-    <span id="file-state"></span>
+    <span id="file-state" title="Document save status"></span>
     <span id="offline-state"></span>
     <span id="mode-state"></span>
     <span id="notice" role="status"></span>
   </footer>
   <dialog id="save-options" aria-labelledby="save-title">
     <h2 id="save-title">Save as</h2>
-    <form method="dialog">
+    <p class="dialog-help">HTML includes the editable document and a browser preview. JSON contains the document source.</p>
+    <form method="dialog" class="dialog-actions">
       <button value="html">HTML</button>
       <button value="json">JSON</button>
       <button value="cancel">Cancel</button>
@@ -92,11 +108,13 @@
     <form id="new-document-form">
       <label>Title <input id="new-title" required value="Untitled document"></label>
       <label>Preset <select id="new-preset"></select></label>
-      <div><button>Create document</button><button type="button" data-close>Cancel</button></div>
+      <p class="dialog-feedback" aria-live="polite" data-dialog-feedback hidden></p>
+      <div class="dialog-actions"><button class="primary">Create document</button><button type="button" data-close>Cancel</button></div>
     </form>
   </dialog>
   <dialog id="presets" aria-labelledby="presets-title">
     <h2 id="presets-title">Presets</h2>
+    <p class="dialog-help">Changes apply to this session. Save to the app to reuse the preset, or save to the document to reopen with these settings.</p>
     <label>Load into active preset <select id="load-preset"></select></label>
     <label>Preferred view <select id="preferred-view"><option value="scroll">Scroll</option><option value="canvas">Canvas</option><option value="paged">Paged</option></select></label>
     <label>Editing mode <select id="preferred-mode"><option value="content">Content</option><option value="composition">Composition</option></select></label>
@@ -106,7 +124,8 @@
       <label>Padding <input id="new-container-padding" type="number" min="0" placeholder="Default"></label>
     </fieldset>
     <label>App preset name <input id="app-preset-name"></label>
-    <div><button id="save-app-preset">Save to app</button><button id="save-document-preset">Save to document</button><button data-close>Done</button></div>
+    <p class="dialog-feedback" aria-live="polite" data-dialog-feedback hidden></p>
+    <div class="dialog-actions"><button id="save-app-preset">Save to app</button><button id="save-document-preset">Save to document</button><button data-close>Done</button></div>
   </dialog>
   <dialog id="command-palette" aria-labelledby="command-palette-title">
     <h2 id="command-palette-title">Commands</h2>

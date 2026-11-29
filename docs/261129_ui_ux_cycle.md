@@ -60,6 +60,6 @@ A first usability pass succeeds when someone can open a demo, make a meaningful 
 
 The release is complete when the repository and live URL are available, the deployed app has passed the hosted checks, and the model and browser checks are recorded with any remaining limits.
 
-## Release dependency
+## Verification
 
-The GitHub CLI was signed out during planning. At release, verify write access to the account before creating the repository, pushing the branch and configuring Pages.
+The production build and all seven model tests passed. On Windows Chrome 158.0.8127.38, the six browser scripts passed, including the five demo edit/download/reopen workflows, layout gestures, theme changes, keyboard selection and focus, and offline authoring. The browser checks used Chromium sandbox handles for file and folder writes. Native Windows dialogs, installed offline launch, and physical pen and touch remain unverified.

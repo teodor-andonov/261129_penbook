@@ -6,7 +6,7 @@ import { formatForFile, formats } from "./formats.js";
 import { listDocuments, pickDocument, saveDocument } from "./local-files.js";
 import { createPaperRenderer, framePaper, pageBlocks } from "./presentation.js";
 import { builtInPresets, configuredDocument, newPage } from "./presets.js";
-import { bindPresetControls, bindCommandPalette } from "./workspace-controls.js";
+import { bindPresetControls, bindCommandPalette, createCommands } from "./workspace-controls.js";
 import { locate } from "./blocks.js";
 import { moveFreeBlock } from "./spatial.js";
 import { renderComposition } from "./composition-panel.js";
@@ -19,6 +19,16 @@ const moduleTools = byId("module-tools");
 const saveOptions = byId("save-options");
 const editors = new Map();
 const paperRenderer = createPaperRenderer();
+const commands = createCommands();
+const buildCommit = import.meta.env.VITE_BUILD_COMMIT?.slice(0, 7);
+const narrowWorkspace = matchMedia("(max-width: 800px)");
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const panelVisibility = {};
+const sidePanels = {
+  hierarchy: { panel: "hierarchy-panel", toggle: "toggle-blocks", close: "close-blocks" },
+  properties: { panel: "properties", toggle: "toggle-properties", close: "close-properties" },
+};
+const visualScroll = { x: 0, y: 0 };
 
 let activePreset = structuredClone(builtInPresets.get("Standard"));
 let history = new DocumentHistory(configuredDocument(activePreset, "Untitled note"), true);
@@ -35,6 +45,65 @@ let busy = false;
 let explorerOpen = false;
 let directory;
 let saveTarget;
+let visibleModuleControls = [];
+
+function showTheme() {
+  let saved;
+  try { saved = localStorage.getItem("penbook.theme"); }
+  catch { /* Theme still follows the device when settings are unavailable. */ }
+  const dark = themeOverride ?? (saved ? saved === "dark" : systemDark.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.querySelector('meta[name="theme-color"]').content = dark ? "#252529" : "#f7f7f8";
+  byId("theme-toggle").textContent = dark ? "Light theme" : "Dark theme";
+}
+
+let themeOverride;
+showTheme();
+systemDark.addEventListener("change", showTheme);
+commands.bind("theme", byId("theme-toggle"), () => {
+  themeOverride = document.documentElement.dataset.theme !== "dark";
+  try { localStorage.setItem("penbook.theme", themeOverride ? "dark" : "light"); }
+  catch { /* The current session still keeps its theme. */ }
+  showTheme();
+}, { label: "Toggle light or dark theme" });
+
+function showPanels() {
+  const composition = currentView === "edit" && editingMode === "composition";
+  const filesVisible = explorerOpen && activePreset.panels?.explorer !== false;
+  for (const [key, ids] of Object.entries(sidePanels)) {
+    const enabled = activePreset.panels?.[key] !== false;
+    const covered = filesVisible && (key === "hierarchy" || narrowWorkspace.matches);
+    const visible = composition && enabled && !covered && (panelVisibility[key] ?? !narrowWorkspace.matches);
+    byId(ids.panel).hidden = !visible;
+    byId(ids.toggle).disabled = !enabled;
+    byId(ids.toggle).setAttribute("aria-expanded", visible);
+  }
+  byId("explorer").hidden = !filesVisible;
+  byId("files").setAttribute("aria-expanded", filesVisible);
+  byId("composition-tools").hidden = !composition;
+}
+
+for (const [key, ids] of Object.entries(sidePanels)) {
+  commands.bind("panel:" + key, byId(ids.toggle), () => {
+    panelVisibility[key] = byId(ids.panel).hidden;
+    if (panelVisibility[key] && (key === "hierarchy" || narrowWorkspace.matches)) explorerOpen = false;
+    if (panelVisibility[key] && narrowWorkspace.matches) {
+      for (const sibling of Object.keys(sidePanels)) if (sibling !== key) panelVisibility[sibling] = false;
+    }
+    showPanels();
+  });
+  byId(ids.close).addEventListener("click", () => {
+    panelVisibility[key] = false;
+    showPanels();
+    byId(ids.toggle).focus();
+  });
+}
+narrowWorkspace.addEventListener("change", () => {
+  if (narrowWorkspace.matches && Object.values(sidePanels).every(ids => !byId(ids.panel).hidden)) {
+    panelVisibility.properties = false;
+  }
+  showPanels();
+});
 
 function sourceBlocks() {
   return contentBlocks(history.current.root).filter(block => contentModules.get(block.type)?.readSource);
@@ -43,27 +112,45 @@ function sourceBlocks() {
 function report(message = "", error = false) {
   notice.textContent = message;
   notice.dataset.error = error;
+  const feedback = document.querySelector("dialog[open] [data-dialog-feedback]");
+  if (feedback) {
+    feedback.textContent = message;
+    feedback.hidden = !message;
+    feedback.dataset.error = error;
+  }
 }
 
 function hasDraft() {
   return source !== null && source.field.value !== source.original;
 }
 
+function updateNavigationStatus() {
+  byId("mode-state").textContent = (currentView === "edit" ? editingMode + " · " : "")
+    + spatialView + (spatialView === "canvas" ? " · " + Math.round(camera.zoom * 100) + "%" : "")
+    + " · v" + version + (buildCommit ? " · " + buildCommit : "");
+}
+
 function updateStatus() {
-  byId("document-title").textContent = history.current.title;
+  byId("document-title").textContent = byId("document-title").title = history.current.title;
   byId("file-state").textContent = [
     destination?.filename ?? "No file selected",
     history.dirty ? "Unsaved changes" : destination ? "Saved" : "",
     hasDraft() ? "Unapplied source" : "",
   ].filter(Boolean).join(" · ");
-  byId("mode-state").textContent = (currentView === "edit" ? editingMode + " · " : "")
-    + spatialView + " · v" + version;
+  byId("file-state").dataset.dirty = history.dirty || hasDraft();
+  updateNavigationStatus();
   byId("undo").disabled = !history.canUndo || hasDraft();
   byId("redo").disabled = !history.canRedo || hasDraft();
   for (const id of ["new", "open", "save", "save-as", "choose-folder", "refresh-folder", "save-to-folder", "import", "download"]) {
     byId(id).disabled = busy;
   }
   for (const button of byId("explorer").querySelectorAll("[data-open-file]")) button.disabled = busy;
+}
+
+function refreshModuleTools() {
+  for (const [button, control] of visibleModuleControls) {
+    if (control.selected) button.setAttribute("aria-pressed", control.selected());
+  }
 }
 
 function activate(id, extend = false, preserve = false) {
@@ -85,17 +172,20 @@ function activate(id, extend = false, preserve = false) {
     ...(editors.get(id)?.controls ?? []),
     ...(module?.tools?.({
       report,
-      editSource: () => { sourceSelection = id; currentView = "source"; renderView(); },
+      editSource: () => switchView("source", id),
       update: change => owner === history && changeBlock(id, change),
     }) ?? []),
   ];
-  moduleTools.replaceChildren(...controls.map(control => {
+  commands.clear("module");
+  visibleModuleControls = controls.map(control => {
     const button = document.createElement("button");
     button.textContent = control.label;
     button.addEventListener("mousedown", event => event.preventDefault());
-    button.addEventListener("click", control.run);
-    return button;
-  }));
+    commands.bind("module:" + control.label, button, control.run, { group: "module" });
+    return [button, control];
+  });
+  moduleTools.replaceChildren(...visibleModuleControls.map(([button]) => button));
+  refreshModuleTools();
   workspace.querySelector("[data-resize]")?.remove();
   for (const host of workspace.querySelectorAll("[data-block-id]")) {
     const selecting = currentView === "edit" && editingMode === "composition";
@@ -111,7 +201,7 @@ function activate(id, extend = false, preserve = false) {
     }
   }
   if (editingMode === "composition" && currentView === "edit") renderComposition({
-    root: history.current.root, activeId, selectedIds, report, changeDocument, newContainer: activePreset.newContainer,
+    root: history.current.root, activeId, selectedIds, report, changeDocument, newContainer: activePreset.newContainer, commands,
     select(id, extend) {
       const page = spatialView === "paged" ? pageBlocks(history.current.root).findIndex(candidate => locate(candidate, id)) : -1;
       activate(id, extend);
@@ -170,20 +260,19 @@ function stepHistory(direction) {
   if (JSON.stringify(history.current.preset) !== previousPreset) syncActivePreset(history.current.preset);
   renderView();
   report(direction === "undo" ? "Undid last change." : "Redid last change.");
-  updateStatus();
 }
 
 function renderView() {
+  const scroll = { x: workspace.scrollLeft, y: workspace.scrollTop };
   source = null;
   history.endTyping();
   for (const button of viewButtons) button.setAttribute("aria-current", button.dataset.view === currentView);
   byId("command-bar").dataset.screen = currentView;
+  byId("command-bar").dataset.mode = editingMode;
   const composition = currentView === "edit" && editingMode === "composition";
-  byId("hierarchy-panel").hidden = !composition || activePreset.panels?.hierarchy === false;
-  byId("properties").hidden = !composition || activePreset.panels?.properties === false;
-  byId("explorer").hidden = !explorerOpen || activePreset.panels?.explorer === false;
-  byId("files").setAttribute("aria-expanded", !byId("explorer").hidden);
-  byId("sidebar").hidden = byId("hierarchy-panel").hidden && byId("properties").hidden;
+  showPanels();
+  if (!composition) commands.clear("composition");
+  byId("context-bar").hidden = currentView === "source";
   byId("compose").setAttribute("aria-current", editingMode === "composition");
   byId("content").setAttribute("aria-current", editingMode === "content");
   if (!locate(history.current.root, activeId)) {
@@ -193,6 +282,7 @@ function renderView() {
   selectedIds = selectedIds.filter(id => locate(history.current.root, id));
   byId("spatial-view").value = spatialView;
   byId("spatial-view").disabled = currentView === "source";
+  workspace.dataset.spatial = currentView === "source" ? "source" : spatialView;
   byId("camera-tools").hidden = currentView === "source" || spatialView !== "canvas";
   byId("zoom-level").textContent = Math.round(camera.zoom * 100) + "%";
 
@@ -215,6 +305,7 @@ function renderView() {
         undo: () => stepHistory("undo"),
         redo: () => stepHistory("redo"),
         endTyping: () => history.endTyping(),
+        refreshTools: () => { if (activeId === block.id) refreshModuleTools(); },
       });
       editors.set(block.id, editor);
       const destroy = editor.destroy;
@@ -227,6 +318,8 @@ function renderView() {
       activate(activeId ?? (composition ? history.current.root.id : firstVisible ?? editors.keys().next().value),
         false, selectedIds.length > 0);
     } else {
+      commands.clear("module");
+      visibleModuleControls = [];
       moduleTools.replaceChildren();
       for (const host of workspace.querySelectorAll("[data-selected], [data-manipulate]")) {
         delete host.dataset.selected;
@@ -235,6 +328,7 @@ function renderView() {
       workspace.querySelector("[data-resize]")?.remove();
     }
   }
+  workspace.scrollTo(scroll.x, scroll.y);
   updateStatus();
 }
 
@@ -242,6 +336,7 @@ function updateCamera() {
   const paper = workspace.querySelector(".canvas-frame .paper");
   if (paper) paper.style.transform = "translate(" + camera.x + "px, " + camera.y + "px) scale(" + camera.zoom + ")";
   byId("zoom-level").textContent = Math.round(camera.zoom * 100) + "%";
+  updateNavigationStatus();
 }
 
 function resetCamera() {
@@ -249,24 +344,59 @@ function resetCamera() {
   updateCamera();
 }
 
-function zoom(factor) {
-  camera.zoom = Math.min(4, Math.max(.2, camera.zoom * factor));
+function zoom(factor, point) {
+  const frame = workspace.querySelector(".canvas-frame");
+  if (!frame) return;
+  const bounds = frame.getBoundingClientRect();
+  const x = point ? point.clientX - bounds.left : frame.clientWidth / 2;
+  const y = point ? point.clientY - bounds.top : frame.clientHeight / 2;
+  const next = Math.min(4, Math.max(.15, camera.zoom * factor));
+  const ratio = next / camera.zoom;
+  camera.x = x - (x - camera.x) * ratio;
+  camera.y = y - (y - camera.y) * ratio;
+  camera.zoom = next;
+  updateCamera();
+}
+
+function fitCamera(onlyOverflow = false) {
+  const frame = workspace.querySelector(".canvas-frame");
+  const paper = frame?.firstElementChild;
+  if (!paper?.offsetWidth || !paper.offsetHeight) return;
+  const fitted = Math.min(frame.clientWidth / paper.offsetWidth, frame.clientHeight / paper.offsetHeight);
+  if (onlyOverflow && fitted >= 1) return;
+  camera.zoom = Math.max(.05, Math.min(1, fitted));
+  camera.x = (frame.clientWidth - paper.offsetWidth * camera.zoom) / 2;
+  camera.y = (frame.clientHeight - paper.offsetHeight * camera.zoom) / 2;
   updateCamera();
 }
 
 let sourceSelection;
+
+function switchView(next, selection) {
+  if (next === currentView || !discardDraft()) return;
+  const sourceBefore = currentView === "source";
+  if (!sourceBefore) {
+    visualScroll.x = workspace.scrollLeft;
+    visualScroll.y = workspace.scrollTop;
+  }
+  currentView = next;
+  sourceSelection = selection;
+  renderView();
+  if (next === "source") workspace.scrollTo(0, 0);
+  else if (sourceBefore) workspace.scrollTo(visualScroll.x, visualScroll.y);
+  report();
+}
 
 function renderSource() {
   const blocks = sourceBlocks();
   const id = sourceSelection ?? (blocks.some(block => block.id === activeId) ? activeId : blocks[0]?.id);
   const block = blocks.find(candidate => candidate.id === id);
   const module = block && contentModules.get(block.type);
-  if (block) activeId = block.id;
   const panel = document.createElement("section");
   panel.className = "source-panel";
   panel.innerHTML = '<label for="source-block">Source to edit</label><select id="source-block"></select>'
     + '<label for="block-source"></label><textarea id="block-source" spellcheck="false"></textarea>'
-    + '<div class="source-actions"><button>Apply</button><button>Discard</button></div>';
+    + '<div class="source-actions"><button class="primary">Apply</button><button>Discard</button></div>';
 
   const selection = panel.querySelector("select");
   selection.add(new Option("Document JSON", "", false, !block));
@@ -425,11 +555,13 @@ function loadDocument(data, file) {
   destination = file;
   syncActivePreset(data.preset);
   currentView = "edit";
+  visualScroll.x = visualScroll.y = 0;
   resetCamera();
   activeId = sourceSelection = undefined;
   selectedIds = [];
   workspace.scrollTo(0, 0);
   renderView();
+  if (spatialView === "canvas") fitCamera(true);
 }
 
 function changePage(delta) {
@@ -439,9 +571,9 @@ function changePage(delta) {
   renderView();
   workspace.scrollTo(0, 0);
 }
-byId("previous-page").addEventListener("click", () => changePage(-1));
-byId("next-page").addEventListener("click", () => changePage(1));
-byId("add-page").addEventListener("click", () => {
+commands.bind("previous-page", byId("previous-page"), () => changePage(-1), { label: "Previous page" });
+commands.bind("next-page", byId("next-page"), () => changePage(1), { label: "Next page" });
+commands.bind("add-page", byId("add-page"), () => {
   changeDocument(data => {
     newPage(data.root, data.preset);
     camera.page = pageBlocks(data.root).length - 1;
@@ -468,34 +600,41 @@ bindPresetControls({
     if (changeDocument(data => { data.preset = structuredClone(activePreset); })) report("Document preset updated. Save the file to keep it.");
   },
   report,
+  commands,
 });
-bindCommandPalette();
+bindCommandPalette(commands);
 
 byId("spatial-view").addEventListener("change", event => {
   spatialView = event.target.value;
   if (currentView !== "source") renderView();
 });
-byId("zoom-in").addEventListener("click", () => zoom(1.25));
-byId("zoom-out").addEventListener("click", () => zoom(.8));
-byId("reset-camera").addEventListener("click", resetCamera);
+commands.bind("zoom-in", byId("zoom-in"), () => zoom(1.25), { label: "Zoom in" });
+commands.bind("zoom-out", byId("zoom-out"), () => zoom(.8), { label: "Zoom out" });
+commands.bind("fit-camera", byId("fit-camera"), () => fitCamera(), { label: "Fit board to view" });
+commands.bind("reset-camera", byId("reset-camera"), resetCamera);
 workspace.addEventListener("wheel", event => {
   if (spatialView !== "canvas" || currentView === "source" || !event.ctrlKey) return;
   event.preventDefault();
-  zoom(event.deltaY > 0 ? .9 : 1.1);
+  zoom(event.deltaY > 0 ? .9 : 1.1, event);
 }, { passive: false });
 
 workspace.addEventListener("pointerdown", event => {
-  if (currentView === "source") return;
+  if (currentView === "source" || gesture) return;
   const node = event.target.closest("[data-block-id]");
   if (spatialView === "canvas" && (event.button === 1 || (event.button === 0 && (event.altKey || !node)))) {
     gesture = { kind: "pan", x: camera.x, y: camera.y, startX: event.clientX, startY: event.clientY };
+    workspace.setAttribute("data-panning", "");
   } else if (currentView === "edit" && editingMode === "composition" && event.button === 0
       && !event.shiftKey && node?.hasAttribute("data-manipulate")) {
     const id = node.dataset.blockId;
     if (!selectedIds.includes(id)) activate(id);
+    const resize = event.target.hasAttribute("data-resize");
+    const moved = resize ? [node] : [...node.parentElement.children]
+      .filter(sibling => selectedIds.includes(sibling.dataset.blockId));
     gesture = { kind: "block", node, id, startX: event.clientX, startY: event.clientY,
-      resize: event.target.hasAttribute("data-resize"), left: Number.parseFloat(node.style.left),
-      top: Number.parseFloat(node.style.top), width: node.offsetWidth, height: node.offsetHeight,
+      resize, moved: moved.map(item => ({
+        node: item, left: Number.parseFloat(item.style.left), top: Number.parseFloat(item.style.top),
+      })), width: node.offsetWidth, height: node.offsetHeight,
       originalWidth: node.style.width, originalHeight: node.style.height };
   } else return;
   event.preventDefault();
@@ -521,8 +660,10 @@ workspace.addEventListener("pointermove", event => {
     node.style.width = Math.max(20, gesture.width + dx) + "px";
     node.style.height = Math.max(20, gesture.height + dy) + "px";
   } else {
-    node.style.left = (gesture.left + dx) + "px";
-    node.style.top = (gesture.top + dy) + "px";
+    for (const item of gesture.moved) {
+      item.node.style.left = (item.left + dx) + "px";
+      item.node.style.top = (item.top + dy) + "px";
+    }
   }
 });
 
@@ -531,6 +672,7 @@ function endGesture(event, canceled) {
   const finished = gesture;
   gesture = undefined;
   if (finished.kind === "pan") {
+    workspace.removeAttribute("data-panning");
     if (canceled) {
       camera.x = finished.x;
       camera.y = finished.y;
@@ -540,46 +682,48 @@ function endGesture(event, canceled) {
   }
   if (!finished.dx && !finished.dy) return;
   if (canceled) {
-    Object.assign(finished.node.style, {
-      left: finished.left + "px", top: finished.top + "px",
-      width: finished.originalWidth, height: finished.originalHeight,
-    });
+    finished.node.style.width = finished.originalWidth;
+    finished.node.style.height = finished.originalHeight;
+    for (const item of finished.moved) {
+      item.node.style.left = item.left + "px";
+      item.node.style.top = item.top + "px";
+    }
     return;
   }
-  const { id, dx, dy, resize } = finished;
-  const ids = resize ? [id] : selectedIds.includes(id) ? selectedIds : [id];
+  const { id, dx, dy, resize, moved } = finished;
+  const ids = new Set(moved.map(item => item.node.dataset.blockId));
   if (!changeDocument(data => {
     const parent = locate(data.root, id)?.parent;
     if (parent?.layout !== "freeform") return;
     for (const [index, block] of parent.children.entries()) {
-      if (ids.includes(block.id)) moveFreeBlock(block, index, resize ? { width: dx, height: dy } : { x: dx, y: dy });
+      if (ids.has(block.id)) moveFreeBlock(block, index, resize ? { width: dx, height: dy } : { x: dx, y: dy });
     }
   })) renderView();
 }
 workspace.addEventListener("pointerup", event => endGesture(event, false));
 workspace.addEventListener("pointercancel", event => endGesture(event, true));
+workspace.addEventListener("lostpointercapture", event => endGesture(event, true));
 
 for (const [id, mode] of [["compose", "composition"], ["content", "content"]]) {
-  byId(id).addEventListener("click", () => {
-    if (!discardDraft()) return;
+  commands.bind(id, byId(id), () => {
+    if (currentView !== "edit" || editingMode === mode) return;
     editingMode = mode;
-    currentView = "edit";
     renderView();
   });
 }
 
-byId("open").addEventListener("click", () => open());
-byId("save").addEventListener("click", () => save());
+commands.bind("open", byId("open"), () => open());
+commands.bind("save", byId("save"), () => save(), { shortcut: "Ctrl S" });
 function chooseSaveFormat(target) {
   saveTarget = target;
   byId("save-title").textContent = target === "folder" ? "Save a copy to folder" : target === "download" ? "Download" : "Save as";
   saveOptions.returnValue = "";
   saveOptions.showModal();
 }
-byId("save-as").addEventListener("click", () => chooseSaveFormat());
-byId("save-to-folder").addEventListener("click", () => chooseSaveFormat("folder"));
-byId("download").addEventListener("click", () => chooseSaveFormat("download"));
-byId("import").addEventListener("click", () => open(true));
+commands.bind("save-as", byId("save-as"), () => chooseSaveFormat(), { shortcut: "Ctrl Shift S" });
+commands.bind("save-to-folder", byId("save-to-folder"), () => chooseSaveFormat("folder"));
+commands.bind("download", byId("download"), () => chooseSaveFormat("download"));
+commands.bind("import", byId("import"), () => open(true));
 saveOptions.addEventListener("close", () => {
   if (!formats.has(saveOptions.returnValue)) {
     report("Save canceled.");
@@ -593,32 +737,51 @@ for (const button of saveOptions.querySelectorAll("button")) {
     save(button.value, saveTarget);
   });
 }
-byId("undo").addEventListener("click", () => stepHistory("undo"));
-byId("redo").addEventListener("click", () => stepHistory("redo"));
+commands.bind("undo", byId("undo"), () => stepHistory("undo"), { shortcut: "Ctrl Z" });
+commands.bind("redo", byId("redo"), () => stepHistory("redo"), { shortcut: "Ctrl Shift Z" });
 
 for (const button of viewButtons) {
-  button.addEventListener("click", () => {
-    if (button.dataset.view === currentView || !discardDraft()) return;
-    currentView = button.dataset.view;
-    sourceSelection = undefined;
-    workspace.scrollTo(0, 0);
-    renderView();
-    report();
-  });
+  commands.bind("view:" + button.dataset.view, button, () => switchView(button.dataset.view));
 }
 
+byId("hierarchy").addEventListener("keydown", event => {
+  const row = event.target.closest("[data-tree-id]");
+  if (!row) return;
+  const next = {
+    ArrowUp: row.previousElementSibling,
+    ArrowDown: row.nextElementSibling,
+    Home: row.parentElement.firstElementChild,
+    End: row.parentElement.lastElementChild,
+  }[event.key];
+  if (next) {
+    event.preventDefault();
+    next.focus();
+  }
+});
+
+workspace.addEventListener("keydown", event => {
+  if (event.target !== workspace || spatialView !== "paged" || !["PageUp", "PageDown"].includes(event.key)) return;
+  event.preventDefault();
+  commands.run(event.key === "PageUp" ? "previous-page" : "next-page");
+});
+
 document.addEventListener("keydown", event => {
-  if (event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey)) return;
+  if (event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
+  if (event.key === "Escape" && explorerOpen && !event.target.closest(".ProseMirror, textarea, input, select")) {
+    byId("close-files").click();
+    return;
+  }
+  if (!(event.ctrlKey || event.metaKey)) return;
   const key = event.key.toLowerCase();
-  if (key === "k" && !document.querySelector("dialog[open]")) {
+  if (key === "k") {
     event.preventDefault();
     byId("commands").click();
-  } else if (key === "s" && !document.querySelector("dialog[open]")) {
+  } else if (key === "s") {
     event.preventDefault();
-    save();
-  } else if ((key === "z" || key === "y") && !event.target.matches("textarea, input, select") && !document.querySelector("dialog[open]")) {
+    commands.run(event.shiftKey ? "save-as" : "save");
+  } else if ((key === "z" || key === "y") && !event.target.matches("textarea, input, select")) {
     event.preventDefault();
-    stepHistory(key === "y" || event.shiftKey ? "redo" : "undo");
+    commands.run(key === "y" || event.shiftKey ? "redo" : "undo");
   }
 });
 window.addEventListener("beforeunload", event => {
@@ -626,14 +789,19 @@ window.addEventListener("beforeunload", event => {
   event.preventDefault();
 });
 
-byId("files").addEventListener("click", () => {
+commands.bind("files", byId("files"), () => {
   if (activePreset.panels?.explorer === false) {
     report("Enable the Files panel in Presets to open it.");
     return;
   }
   explorerOpen = !explorerOpen;
-  byId("explorer").hidden = !explorerOpen;
-  byId("files").setAttribute("aria-expanded", explorerOpen);
+  showPanels();
+  if (explorerOpen) byId("close-files").focus();
+});
+byId("close-files").addEventListener("click", () => {
+  explorerOpen = false;
+  showPanels();
+  byId("files").focus();
 });
 
 function fileButton(host, name, run) {
@@ -657,13 +825,13 @@ async function refreshFolder(selected = directory) {
   byId("save-to-folder").hidden = false;
 }
 
-byId("choose-folder").addEventListener("click", () => fileOperation("Choose folder", async () => {
+commands.bind("choose-folder", byId("choose-folder"), () => fileOperation("Choose folder", async () => {
   if (!window.showDirectoryPicker) throw new Error("Folder access is unavailable. Use Import or Download.");
   const selected = await window.showDirectoryPicker({ mode: "readwrite" });
   await refreshFolder(selected);
   report("Opened workspace " + selected.name + ".");
 }));
-byId("refresh-folder").addEventListener("click", () => fileOperation("Refresh folder", async () => {
+commands.bind("refresh-folder", byId("refresh-folder"), () => fileOperation("Refresh folder", async () => {
   await refreshFolder();
   report("Folder listing refreshed.");
 }));

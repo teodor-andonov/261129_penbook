@@ -8,12 +8,14 @@ function setChoices(control, firstLabel) {
   for (const name of choices().keys()) control.add(new Option(name, name));
 }
 
-export function bindPresetControls({ current, replace, create, save, report }) {
+export function bindPresetControls({ current, replace, create, save, report, commands }) {
   const newDialog = byId("new-document");
   const settings = byId("presets");
-  byId("new").addEventListener("click", () => {
+  commands.bind("new", byId("new"), () => {
     setChoices(byId("new-preset"), "Current active preset");
     newDialog.showModal();
+    report();
+    byId("new-title").select();
   });
   byId("new-document-form").addEventListener("submit", event => {
     event.preventDefault();
@@ -23,7 +25,7 @@ export function bindPresetControls({ current, replace, create, save, report }) {
       if (create(choices().get(byId("new-preset").value) ?? current(), title)) {
         newDialog.close();
         report();
-      }
+      } else report("Your current document is still open.");
     } catch (error) { report(error.message, true); }
   });
 
@@ -56,10 +58,11 @@ export function bindPresetControls({ current, replace, create, save, report }) {
       syncForm();
     });
   }
-  byId("preset-settings").addEventListener("click", () => {
+  commands.bind("presets", byId("preset-settings"), () => {
     setChoices(byId("load-preset"), "Current settings");
     syncForm();
     settings.showModal();
+    report();
   });
   byId("load-preset").addEventListener("change", event => {
     const preset = choices().get(event.target.value);
@@ -87,21 +90,60 @@ export function bindPresetControls({ current, replace, create, save, report }) {
   }
 }
 
-export function bindCommandPalette() {
+export function createCommands() {
+  const entries = new Map();
+  function bind(id, button, run, { group, shortcut, label, available } = {}) {
+    const command = {
+      run,
+      group,
+      shortcut,
+      label: label ?? button.textContent.trim(),
+      available: available ?? (() => !button.disabled && button.checkVisibility()),
+    };
+    entries.set(id, command);
+    button.addEventListener("click", run);
+  }
+  return {
+    bind,
+    clear(group) {
+      for (const [id, command] of entries) {
+        if (command.group === group) entries.delete(id);
+      }
+    },
+    run(id) {
+      const command = entries.get(id);
+      if (command?.available()) command.run();
+    },
+    search(query) {
+      return [...entries.entries()].filter(([, command]) => command.available()
+        && command.label.toLowerCase().includes(query.trim().toLowerCase()));
+    },
+  };
+}
+
+export function bindCommandPalette(commands) {
   const dialog = byId("command-palette");
   const search = byId("command-search");
   const results = byId("command-results");
   function render() {
-    const query = search.value.toLowerCase();
-    const targets = [...document.querySelectorAll(
-      "#new, #open, #save, #save-as, #undo, #redo, #compose, #content, [data-view], #module-tools button, #fields [data-command], #add-page",
-    )].filter(button => button.checkVisibility() && !button.disabled && button.textContent.toLowerCase().includes(query));
-    results.replaceChildren(...targets.map(button => {
+    const targets = commands.search(search.value);
+    results.replaceChildren(...targets.map(([id, command]) => {
       const result = document.createElement("button");
-      result.textContent = button.textContent;
-      result.addEventListener("click", () => { dialog.close(); button.click(); });
+      result.textContent = command.label;
+      if (command.shortcut) {
+        const hint = document.createElement("kbd");
+        hint.setAttribute("aria-hidden", "true");
+        hint.textContent = command.shortcut;
+        result.append(hint);
+      }
+      result.addEventListener("click", () => { dialog.close(); commands.run(id); });
       return result;
     }));
+    if (!targets.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No available commands match.";
+      results.append(empty);
+    }
   }
   byId("commands").addEventListener("click", () => {
     search.value = "";
@@ -110,7 +152,14 @@ export function bindCommandPalette() {
     search.focus();
   });
   search.addEventListener("input", render);
-  search.addEventListener("keydown", event => {
-    if (event.key === "Enter") results.firstElementChild?.click();
+  dialog.addEventListener("keydown", event => {
+    const buttons = [...results.querySelectorAll("button")];
+    const index = buttons.indexOf(document.activeElement);
+    if (event.key === "Enter" && event.target === search) buttons[0]?.click();
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    if (event.key === "ArrowDown") buttons[Math.min(index + 1, buttons.length - 1)]?.focus();
+    else if (index > 0) buttons[index - 1].focus();
+    else search.focus();
   });
 }

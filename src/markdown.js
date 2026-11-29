@@ -57,11 +57,16 @@ export function serializeMarkdown(doc) {
 }
 
 const commands = [
-  ["Paragraph", setBlockType(schema.nodes.paragraph)],
-  ["Heading 1", setBlockType(schema.nodes.heading, { level: 1 })],
-  ["Heading 2", setBlockType(schema.nodes.heading, { level: 2 })],
-  ["Bold", toggleMark(schema.marks.strong)],
-  ["Italic", toggleMark(schema.marks.em)],
+  ...[["Paragraph", schema.nodes.paragraph], ["Heading 1", schema.nodes.heading, { level: 1 }],
+    ["Heading 2", schema.nodes.heading, { level: 2 }]].map(([label, type, attrs]) => [
+    label, setBlockType(type, attrs), ({ selection }) =>
+      selection.$from.parent === selection.$to.parent && selection.$from.parent.hasMarkup(type, attrs),
+  ]),
+  ...[["Bold", schema.marks.strong], ["Italic", schema.marks.em]].map(([label, type]) => [
+    label, toggleMark(type), ({ selection, storedMarks, doc }) => selection.empty
+      ? !!type.isInSet(storedMarks ?? selection.$from.marks())
+      : doc.rangeHasMark(selection.from, selection.to, type),
+  ]),
 ];
 
 export const markdownModule = {
@@ -76,7 +81,7 @@ export const markdownModule = {
   present(data) {
     return dom.serializeFragment(parseMarkdown(data.markdown).content);
   },
-  mountEditor(host, data, { commit, activate, undo, redo, endTyping }) {
+  mountEditor(host, data, { commit, activate, undo, redo, endTyping, refreshTools = () => {} }) {
     let markdown = data.markdown;
     let formatting = false;
     const keys = keymap({
@@ -126,6 +131,7 @@ export const markdownModule = {
           endTyping();
         }
         editor.updateState(next);
+        refreshTools();
       },
     });
 
@@ -139,8 +145,9 @@ export const markdownModule = {
     }
 
     return {
-      controls: commands.map(([label, command]) => ({
+      controls: commands.map(([label, command, selected]) => ({
         label,
+        selected: () => selected(editor.state),
         run() {
           formatKey(command)(editor.state, editor.dispatch, editor);
           editor.focus();
@@ -150,6 +157,7 @@ export const markdownModule = {
         if (data.markdown === markdown) return;
         markdown = data.markdown;
         editor.updateState(createState(markdown));
+        refreshTools();
       },
       destroy: () => editor.destroy(),
     };
