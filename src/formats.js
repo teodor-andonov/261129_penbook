@@ -45,6 +45,8 @@ const html = {
     validateDocument(data);
     const { resources, ...composition } = data;
     const embedded = resources && Object.keys(resources).length > 0;
+    const paper = renderPaper(data, undefined, embedded);
+    const needsResolver = embedded && paper.querySelector("img[data-resource]");
     const source = encodeSource(composition).replace(/[<>&]/g, character => escapes[character]);
     const title = document.createElement("title");
     title.textContent = data.title;
@@ -55,7 +57,7 @@ const html = {
       "<head>",
       '<meta charset="utf-8">',
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
-      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'${embedded ? "; script-src 'sha256-" + assetResolverHash + "'" : ""}">`,
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'${needsResolver ? "; script-src 'sha256-" + assetResolverHash + "'" : ""}">`,
       '<script id="document-source" type="application/json">',
       source,
       "</script>",
@@ -70,8 +72,8 @@ const html = {
       ] : []),
       "</head>",
       '<body class="reader">',
-      renderPaper(data, undefined, embedded).outerHTML,
-      ...(embedded ? ["<script>" + assetResolver + "</script>"] : []),
+      paper.outerHTML,
+      ...(needsResolver ? ["<script>" + assetResolver + "</script>"] : []),
       "</body>",
       "</html>",
       "",

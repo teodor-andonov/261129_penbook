@@ -243,6 +243,13 @@
 .paper :is(.svg-block, .media-block) { overflow: hidden; }
 .reader .paper { max-width: none; }
 
+.paper.paged-paper {
+  padding: 0;
+  width: max-content;
+  background: transparent;
+}
+.paged-paper > .outside-page { display: none; }
+.reader .paper > .vertical-flow { break-inside: avoid; }
 
 </style>
 <script id="document-resources" type="application/json">
@@ -250,7 +257,7 @@
 </script>
 </head>
 <body class="reader">
-<article data-block-id="mixed" class="vertical-flow paper" aria-label="Field station design notes" style="width: 730px; padding: 34px;"><div data-block-id="mixed-title" class="content-block"><h1>Field station design notes</h1><p>Working composition</p></div><div data-block-id="mixed-row" class="horizontal-flow" style="gap: 15px;"><div data-block-id="mixed-notes" class="content-block" style="width: 210px;"><h3>Constraints</h3><p>Observe first light. Keep the trail open.</p></div><div data-block-id="mixed-grid" class="grid-layout" style="width: 410px; height: 185px; padding: 8px; background-color: rgb(231, 238, 229); grid-template-columns: repeat(2, minmax(0px, 1fr)); grid-template-rows: repeat(1, minmax(0px, 1fr)); gap: 12px;"><div data-block-id="mixed-photo" class="content-block" style="grid-area: 1 / 1 / span 1 / span 1;"><figure class="media-block"><img alt="Layered hills at the study site" data-resource="site-study" style="object-fit: contain;"><figcaption>Ridge line</figcaption></figure></div><div data-block-id="mixed-caption" class="content-block" style="grid-area: 1 / 2 / span 1 / span 1;"><h4>Section A</h4><p>Trace the winter route.</p></div></div></div><div data-block-id="mixed-board" class="freeform" style="width: 620px; height: 174px; background-color: rgb(238, 236, 229); overflow: hidden;"><div data-block-id="mixed-inner-image" class="content-block" style="position: absolute; left: 20px; top: 32px; width: 220px; height: 135px;"><figure class="media-block"><img alt="Layered hills at the study site" data-resource="site-study" style="object-fit: contain;"></figure></div><div data-block-id="mixed-inner-note" class="content-block" style="position: absolute; left: 296px; top: 114px; width: 255px; height: 80px;"><p>The path continues beyond the frame.</p></div></div></article>
+<article data-block-id="mixed" class="paper vertical-flow" aria-label="Field station design notes" style="width: 730px; padding: 34px;"><div data-block-id="mixed-title" class="content-block"><h1>Field station design notes</h1><p>Working composition</p></div><div data-block-id="mixed-row" class="horizontal-flow" style="gap: 15px;"><div data-block-id="mixed-notes" class="content-block" style="width: 210px;"><h3>Constraints</h3><p>Observe first light. Keep the trail open.</p></div><div data-block-id="mixed-grid" class="grid-layout" style="width: 410px; height: 185px; padding: 8px; background-color: rgb(231, 238, 229); gap: 12px; grid-template-columns: repeat(2, minmax(0px, 1fr)); grid-template-rows: repeat(1, minmax(0px, 1fr));"><div data-block-id="mixed-photo" class="content-block" style="grid-area: 1 / 1 / span 1 / span 1;"><figure class="media-block"><img alt="Layered hills at the study site" data-resource="site-study" style="object-fit: contain;"><figcaption>Ridge line</figcaption></figure></div><div data-block-id="mixed-caption" class="content-block" style="grid-area: 1 / 2 / span 1 / span 1;"><h4>Section A</h4><p>Trace the winter route.</p></div></div></div><div data-block-id="mixed-board" class="freeform" style="width: 620px; height: 174px; background-color: rgb(238, 236, 229); overflow: hidden;"><div data-block-id="mixed-inner-image" class="content-block" style="position: absolute; left: 20px; top: 32px; width: 220px; height: 135px;"><figure class="media-block"><img alt="Layered hills at the study site" data-resource="site-study" style="object-fit: contain;"></figure></div><div data-block-id="mixed-inner-note" class="content-block" style="position: absolute; left: 296px; top: 114px; width: 255px; height: 80px;"><p>The path continues beyond the frame.</p></div></div></article>
 <script>const r=document.getElementById("document-resources");const a=JSON.parse(r.textContent);for(const i of document.querySelectorAll("img[data-resource]")){const k=i.dataset.resource;if(Object.hasOwn(a,k)){const v=a[k];i.src="data:"+v.mime+";base64,"+v.bytes;}}</script>
 </body>
 </html>

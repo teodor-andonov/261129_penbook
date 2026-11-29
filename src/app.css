@@ -129,3 +129,30 @@ dialog::backdrop { background: #20251c45; }
 #fields button { border-color: #d9ddd3; }
 #fields .help { color: #596352; margin: 0; font-size: 12px; }
 
+dialog > label, dialog form > label { display: grid; gap: 4px; margin-block: 10px; }
+dialog input, dialog select { font: inherit; }
+dialog fieldset { border: 1px solid #d9ddd3; margin-block: 10px; }
+dialog fieldset label { display: block; }
+#command-results { display: grid; max-height: 55vh; overflow: auto; margin-block-start: 8px; }
+#command-results button { text-align: start; }
+#mode-state { margin-inline-start: auto; color: #596352; text-transform: capitalize; }
+.command-bar[data-screen="preview"] :is(.history-tools, .mode-tools, .module-tools) { display: none; }
+.module-tools[hidden] { display: none; }
+
+#explorer {
+  width: 228px;
+  flex: 0 0 228px;
+  overflow: auto;
+  box-sizing: border-box;
+  border-inline-end: 1px solid #d9ddd3;
+  background: #fbfbf6;
+}
+#explorer section { padding: 12px; border-bottom: 1px solid #d9ddd3; }
+#explorer h2 { font-size: 14px; margin: 0 0 8px; }
+#folder-name { color: #596352; margin: 6px 0; }
+#folder-files, #demo-files { display: grid; }
+#folder-files button, #demo-files button { text-align: start; overflow: hidden; text-overflow: ellipsis; }
+.explorer-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.explorer-actions button { border-color: #d9ddd3; }
+#offline-state { color: #596352; }
+.preset-defaults input { width: 7rem; }

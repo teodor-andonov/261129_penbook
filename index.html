@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="./icons/penbook-192.png">
+  <link rel="manifest" href="./app.webmanifest">
+  <meta name="theme-color" content="#fbfbf6">
   <title>Penbook</title>
 </head>
 <body>
@@ -13,9 +15,13 @@
       <span id="document-title"></span>
     </div>
     <div class="file-tools" role="group" aria-label="File">
+      <button id="files" aria-expanded="false">Files</button>
+      <button id="new">New</button>
       <button id="open">Open</button>
       <button id="save">Save</button>
       <button id="save-as">Save as…</button>
+      <button id="preset-settings">Presets</button>
+      <button id="commands">Commands</button>
     </div>
     <nav class="view-tools" aria-label="Document view">
       <button data-view="edit">Edit</button>
@@ -33,23 +39,44 @@
       <button id="content">Content</button>
     </div>
     <div class="spatial-tools" role="group" aria-label="Spatial view">
-      <label>View <select id="spatial-view"><option value="scroll">Scroll</option><option value="canvas">Canvas</option></select></label>
+      <label>View <select id="spatial-view"><option value="scroll">Scroll</option><option value="canvas">Canvas</option><option value="paged">Paged</option></select></label>
       <span id="camera-tools" hidden>
         <button id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-level"></output>
         <button id="zoom-in" aria-label="Zoom in">+</button><button id="reset-camera">Reset camera</button>
+      </span>
+      <span id="page-tools" hidden>
+        <button id="previous-page" aria-label="Previous page">‹</button><output id="page-number"></output>
+        <button id="next-page" aria-label="Next page">›</button><button id="add-page">Add page</button>
       </span>
     </div>
     <div class="module-tools" id="module-tools" role="group" aria-label="Text formatting"></div>
   </div>
   <div class="work-area">
+    <aside id="explorer" aria-label="Files" hidden>
+      <section>
+        <h2>Local workspace</h2>
+        <div class="explorer-actions">
+          <button id="choose-folder">Choose folder…</button>
+          <button id="refresh-folder" hidden>Refresh</button>
+          <button id="save-to-folder" hidden>Save a copy here</button>
+          <button id="import">Import…</button>
+          <button id="download">Download…</button>
+        </div>
+        <p id="folder-name"></p>
+        <div id="folder-files"></div>
+      </section>
+      <section><h2>Demos</h2><div id="demo-files"></div></section>
+    </aside>
     <aside id="sidebar" aria-label="Composition" hidden>
-      <section><h2>Hierarchy</h2><div id="hierarchy"></div></section>
+      <section id="hierarchy-panel"><h2>Hierarchy</h2><div id="hierarchy"></div></section>
       <section id="properties"><h2>Properties</h2><div id="fields"></div></section>
     </aside>
     <main id="workspace"></main>
   </div>
   <footer class="app-status">
     <span id="file-state"></span>
+    <span id="offline-state"></span>
+    <span id="mode-state"></span>
     <span id="notice" role="status"></span>
   </footer>
   <dialog id="save-options" aria-labelledby="save-title">
@@ -59,6 +86,32 @@
       <button value="json">JSON</button>
       <button value="cancel">Cancel</button>
     </form>
+  </dialog>
+  <dialog id="new-document" aria-labelledby="new-document-title">
+    <h2 id="new-document-title">New document</h2>
+    <form id="new-document-form">
+      <label>Title <input id="new-title" required value="Untitled document"></label>
+      <label>Preset <select id="new-preset"></select></label>
+      <div><button>Create document</button><button type="button" data-close>Cancel</button></div>
+    </form>
+  </dialog>
+  <dialog id="presets" aria-labelledby="presets-title">
+    <h2 id="presets-title">Presets</h2>
+    <label>Load into active preset <select id="load-preset"></select></label>
+    <label>Preferred view <select id="preferred-view"><option value="scroll">Scroll</option><option value="canvas">Canvas</option><option value="paged">Paged</option></select></label>
+    <label>Editing mode <select id="preferred-mode"><option value="content">Content</option><option value="composition">Composition</option></select></label>
+    <fieldset id="panel-settings"><legend>Show panels</legend></fieldset>
+    <fieldset class="preset-defaults"><legend>New container defaults</legend>
+      <label>Gap <input id="new-container-gap" type="number" min="0" placeholder="Default"></label>
+      <label>Padding <input id="new-container-padding" type="number" min="0" placeholder="Default"></label>
+    </fieldset>
+    <label>App preset name <input id="app-preset-name"></label>
+    <div><button id="save-app-preset">Save to app</button><button id="save-document-preset">Save to document</button><button data-close>Done</button></div>
+  </dialog>
+  <dialog id="command-palette" aria-labelledby="command-palette-title">
+    <h2 id="command-palette-title">Commands</h2>
+    <input id="command-search" type="search" aria-label="Search commands" placeholder="Search commands">
+    <div id="command-results"></div>
   </dialog>
   <script type="module" src="/src/main.js"></script>
 </body>

@@ -217,6 +217,13 @@
 .paper :is(.svg-block, .media-block) { overflow: hidden; }
 .reader .paper { max-width: none; }
 
+.paper.paged-paper {
+  padding: 0;
+  width: max-content;
+  background: transparent;
+}
+.paged-paper > .outside-page { display: none; }
+.reader .paper > .vertical-flow { break-inside: avoid; }
 
 </style>
 <script id="document-resources" type="application/json">
@@ -224,7 +231,7 @@
 </script>
 </head>
 <body class="reader">
-<article data-block-id="site-grid" class="grid-layout paper" aria-label="Hillside field station" style="width: 840px; height: 490px; padding: 28px; grid-template-columns: repeat(3, minmax(0px, 1fr)); grid-template-rows: repeat(2, minmax(0px, 1fr)); gap: 14px;"><div data-block-id="sheet-title" class="content-block" style="grid-area: 1 / 1 / span 1 / span 3;"><h1>Hillside field station</h1><p>Site study / Sheet A01</p></div><div data-block-id="site-west" class="content-block" style="grid-area: 2 / 1 / span 1 / span 1;"><figure class="media-block"><img alt="Layered hills at the study site" data-resource="site-study" style="object-fit: contain;"><figcaption>West approach</figcaption></figure></div><div data-block-id="site-south" class="content-block" style="grid-area: 2 / 2 / span 1 / span 1;"><figure class="media-block"><img alt="Layered hills at the study site" data-resource="site-study" style="object-fit: contain;"><figcaption>South approach</figcaption></figure></div><div data-block-id="sheet-notes" class="content-block" style="grid-area: 2 / 3 / span 1 / span 1;"><h3>Field notes</h3><p>Follow the ridge. Keep the south path open.</p></div><div data-block-id="sheet-overlay" class="content-block" style="z-index: 10; grid-area: 1 / 1 / span 2 / span 3;"><svg viewBox="0 0 840 490" class="svg-block" preserveAspectRatio="none"><path d="M24 115 H816 M24 452 H816 M276 170 V420" fill="none" stroke="#466f62" stroke-width="2" stroke-dasharray="7 4"></path></svg></div></article>
+<article data-block-id="site-grid" class="paper grid-layout" aria-label="Hillside field station" style="width: 840px; height: 490px; padding: 28px; gap: 14px; grid-template-columns: repeat(3, minmax(0px, 1fr)); grid-template-rows: repeat(2, minmax(0px, 1fr));"><div data-block-id="sheet-title" class="content-block" style="grid-area: 1 / 1 / span 1 / span 3;"><h1>Hillside field station</h1><p>Site study / Sheet A01</p></div><div data-block-id="site-west" class="content-block" style="grid-area: 2 / 1 / span 1 / span 1;"><figure class="media-block"><img alt="Layered hills at the study site" data-resource="site-study" style="object-fit: contain;"><figcaption>West approach</figcaption></figure></div><div data-block-id="site-south" class="content-block" style="grid-area: 2 / 2 / span 1 / span 1;"><figure class="media-block"><img alt="Layered hills at the study site" data-resource="site-study" style="object-fit: contain;"><figcaption>South approach</figcaption></figure></div><div data-block-id="sheet-notes" class="content-block" style="grid-area: 2 / 3 / span 1 / span 1;"><h3>Field notes</h3><p>Follow the ridge. Keep the south path open.</p></div><div data-block-id="sheet-overlay" class="content-block" style="z-index: 10; grid-area: 1 / 1 / span 2 / span 3;"><svg viewBox="0 0 840 490" class="svg-block" preserveAspectRatio="none"><path d="M24 115 H816 M24 452 H816 M276 170 V420" fill="none" stroke="#466f62" stroke-width="2" stroke-dasharray="7 4"></path></svg></div></article>
 <script>const r=document.getElementById("document-resources");const a=JSON.parse(r.textContent);for(const i of document.querySelectorAll("img[data-resource]")){const k=i.dataset.resource;if(Object.hasOwn(a,k)){const v=a[k];i.src="data:"+v.mime+";base64,"+v.bytes;}}</script>
 </body>
 </html>

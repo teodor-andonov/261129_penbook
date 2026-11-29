@@ -91,6 +91,11 @@ async page => {
     await page.context().setOffline(false);
   }
 
+  const stripped = html.toString().replace(/<body[\s\S]*<\/body>/, "<body></body>");
+  await openFile({ name: "retained-resources.html", mimeType: "text/html", buffer: Buffer.from(stripped) });
+  await block("site-west").locator("img").evaluate(img => img.decode());
+  check(await block("site-south").locator("img").count() === 1, "Resources survive when generated presentation is removed");
+
   delete state.resources;
   state.root.children.find(item => item.id === "sheet-overlay").data.svg =
     '<svg xmlns="http://www.w3.org/2000/svg" onload="window.penbookSvgRan = true"><script>window.penbookSvgRan = true</script><path d="M1 1" /></svg>';
@@ -112,5 +117,13 @@ async page => {
   check(await page.getByText("Edited without a core change").count() === 1, "Generic edit and rendering for a test-only module");
   const smoke = await saveCopy("HTML", target + "-module.html");
   check(smoke.toString().includes('<output style="color: purple;">Edited without a core change</output>'), "Generic module serializes");
+  await page.evaluate(() => { window.showOpenFilePicker = undefined; });
+  const unregistered = structuredClone(state);
+  unregistered.root.children[0].type = "future-module";
+  unregistered.root.children[0].data = { future: "retained" };
+  await openFile({ name: "unsupported.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(unregistered)) });
+  check(await page.getByText("Unsupported content: future-module").count() === 1, "Unsupported content displays a placeholder");
+  const kept = JSON.parse(await saveCopy("JSON", target + "-unknown.json"));
+  check(kept.root.children[0].data.future === "retained", "Unsupported payload survives save");
   return { browser: page.context().browser().version(), bytes: { html: html.length, json: json.length } };
 }

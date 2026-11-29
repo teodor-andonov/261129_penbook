@@ -91,3 +91,10 @@
 .paper :is(.svg-block, .media-block) { overflow: hidden; }
 .reader .paper { max-width: none; }
 
+.paper.paged-paper {
+  padding: 0;
+  width: max-content;
+  background: transparent;
+}
+.paged-paper > .outside-page { display: none; }
+.reader .paper > .vertical-flow { break-inside: avoid; }

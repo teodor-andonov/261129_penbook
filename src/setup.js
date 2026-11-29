@@ -1,6 +1,6 @@
 import { contentModules, layouts, views } from "./document.js";
 import { markdownModule } from "./markdown.js";
-import { verticalFlow, scrollView } from "./presentation.js";
+import { verticalFlow, scrollView, pagedView } from "./presentation.js";
 
 import { imageModule, svgModule } from "./visual-modules.js";
 import { gridLayout } from "./grid.js";
@@ -15,3 +15,4 @@ layouts.set("horizontal-flow", horizontalFlow);
 layouts.set("freeform", freeform);
 views.set("canvas", canvasView);
 views.set("scroll", scrollView);
+views.set("paged", pagedView);

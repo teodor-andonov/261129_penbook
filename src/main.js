@@ -1,11 +1,15 @@
 import "./app.css";
 import "./setup.js";
-import { contentBlocks, contentModules, DocumentHistory, emptyNote, layouts } from "./document.js";
+import { version } from "../package.json";
+import { contentBlocks, contentModules, DocumentHistory, validateDocument } from "./document.js";
 import { formatForFile, formats } from "./formats.js";
-import { pickDocument, saveDocument } from "./local-files.js";
-import { showPaper } from "./presentation.js";
-import { changeStack, cloneBlock, createContainer, createContent, labelBlock, locate, reorderBlocks, transferBlocks } from "./blocks.js";
-import { convertLayout, freePlacement, moveFreeBlock, sizeModes } from "./spatial.js";
+import { listDocuments, pickDocument, saveDocument } from "./local-files.js";
+import { createPaperRenderer, framePaper, pageBlocks } from "./presentation.js";
+import { builtInPresets, configuredDocument, newPage } from "./presets.js";
+import { bindPresetControls, bindCommandPalette } from "./workspace-controls.js";
+import { locate } from "./blocks.js";
+import { moveFreeBlock } from "./spatial.js";
+import { renderComposition } from "./composition-panel.js";
 
 const byId = id => document.getElementById(id);
 const workspace = byId("workspace");
@@ -14,18 +18,23 @@ const viewButtons = [...document.querySelectorAll("[data-view]")];
 const moduleTools = byId("module-tools");
 const saveOptions = byId("save-options");
 const editors = new Map();
+const paperRenderer = createPaperRenderer();
 
-let history = new DocumentHistory(emptyNote(), true);
+let activePreset = structuredClone(builtInPresets.get("Standard"));
+let history = new DocumentHistory(configuredDocument(activePreset, "Untitled note"), true);
 let currentView = "edit";
 let activeId;
 let editingMode = "content";
 let spatialView = "scroll";
 let selectedIds = [];
 let gesture;
-const camera = { x: 0, y: 0, zoom: 1 };
+const camera = { x: 0, y: 0, zoom: 1, page: 0 };
 let source = null;
 let destination;
 let busy = false;
+let explorerOpen = false;
+let directory;
+let saveTarget;
 
 function sourceBlocks() {
   return contentBlocks(history.current.root).filter(block => contentModules.get(block.type)?.readSource);
@@ -47,9 +56,14 @@ function updateStatus() {
     history.dirty ? "Unsaved changes" : destination ? "Saved" : "",
     hasDraft() ? "Unapplied source" : "",
   ].filter(Boolean).join(" · ");
+  byId("mode-state").textContent = (currentView === "edit" ? editingMode + " · " : "")
+    + spatialView + " · v" + version;
   byId("undo").disabled = !history.canUndo || hasDraft();
   byId("redo").disabled = !history.canRedo || hasDraft();
-  for (const id of ["open", "save", "save-as"]) byId(id).disabled = busy;
+  for (const id of ["new", "open", "save", "save-as", "choose-folder", "refresh-folder", "save-to-folder", "import", "download"]) {
+    byId(id).disabled = busy;
+  }
+  for (const button of byId("explorer").querySelectorAll("[data-open-file]")) button.disabled = busy;
 }
 
 function activate(id, extend = false, preserve = false) {
@@ -63,6 +77,7 @@ function activate(id, extend = false, preserve = false) {
       activeId = selectedIds.at(-1);
     } else selectedIds = id ? [id] : [];
   }
+  id = activeId;
   const selection = locate(history.current.root, id);
   const module = contentModules.get(selection?.block.type);
   const owner = history;
@@ -70,7 +85,7 @@ function activate(id, extend = false, preserve = false) {
     ...(editors.get(id)?.controls ?? []),
     ...(module?.tools?.({
       report,
-      editSource: () => { currentView = "source"; renderView(); },
+      editSource: () => { sourceSelection = id; currentView = "source"; renderView(); },
       update: change => owner === history && changeBlock(id, change),
     }) ?? []),
   ];
@@ -95,12 +110,27 @@ function activate(id, extend = false, preserve = false) {
       host.append(handle);
     }
   }
-  if (editingMode === "composition" && currentView === "edit") renderComposition();
+  if (editingMode === "composition" && currentView === "edit") renderComposition({
+    root: history.current.root, activeId, selectedIds, report, changeDocument, newContainer: activePreset.newContainer,
+    select(id, extend) {
+      const page = spatialView === "paged" ? pageBlocks(history.current.root).findIndex(candidate => locate(candidate, id)) : -1;
+      activate(id, extend);
+      if (page >= 0 && page !== camera.page) {
+        camera.page = page;
+        renderView();
+      }
+    },
+    selectNext(ids) {
+      selectedIds = ids;
+      activeId = ids.at(-1);
+    },
+  });
+  moduleTools.hidden = activePreset.panels?.tools === false;
 }
 
-function changeDocument(change, render = true) {
+function changeDocument(change) {
   try {
-    if (history.commit(change) && render) renderView();
+    if (history.commit(change)) renderView();
     report();
     updateStatus();
     return true;
@@ -117,188 +147,11 @@ function changeBlock(id, change) {
   });
 }
 
-function renderComposition() {
-  const { root } = history.current;
-  const entry = locate(root, activeId) ?? locate(root, root.id);
-  const tree = byId("hierarchy");
-  const fields = byId("fields");
-  tree.replaceChildren();
-  fields.replaceChildren();
-  function addTree(block, depth = 0) {
-    const button = document.createElement("button");
-    button.textContent = labelBlock(block, contentModules);
-    button.style.paddingInlineStart = (9 + depth * 13) + "px";
-    button.setAttribute("aria-current", selectedIds.includes(block.id));
-    button.addEventListener("click", event => activate(block.id, event.shiftKey));
-    tree.append(button);
-    for (const child of block.children ?? []) addTree(child, depth + 1);
-  }
-  addTree(root);
-
-  function edit(change) {
-    changeDocument(data => change(locate(data.root, entry.block.id), data));
-  }
-  function field(label, value, write, options) {
-    const wrapper = document.createElement("label");
-    wrapper.textContent = label;
-    const control = document.createElement(options ? "select" : "input");
-    for (const option of options ?? []) control.add(new Option(option.label ?? option, option.value ?? option));
-    control.value = value ?? "";
-    control.addEventListener("change", () => {
-      edit(selection => write(selection, control.value));
-      if (control.isConnected) control.value = value ?? "";
-    });
-    wrapper.append(control);
-    fields.append(wrapper);
-    return control;
-  }
-  function number(label, key) {
-    field(label, entry.block[key], ({ block }, value) => {
-      if (value === "") delete block[key];
-      else block[key] = Number(value);
-    }).type = "number";
-  }
-  function action(label, run) {
-    const button = document.createElement("button");
-    button.textContent = label;
-    button.addEventListener("click", run);
-    fields.append(button);
-  }
-
-  field("Block name", entry.block.label, ({ block }, value) => { block.label = value; });
-  for (const [axis, label] of [["width", "Width"], ["height", "Height"]]) {
-    const value = entry.block[axis];
-    field(label + " mode", Number.isFinite(value) ? "fixed" : value ?? "auto", ({ block }, option) => {
-      block[axis] = option === "fixed" ? (axis === "width" ? 680 : 420) : option;
-    }, ["fixed", ...sizeModes]);
-    if (Number.isFinite(value)) number(label, axis);
-  }
-  if (entry.block.children) {
-    field("Layout", entry.block.layout, ({ block }, next) => {
-      if (block.layout !== next) {
-        convertLayout(block, next);
-        requestAnimationFrame(() => report(next === "grid"
-          ? "Placed blocks row by row in reading order." : "Layout changed. Reading order is unchanged."));
-      }
-    }, [...layouts.keys()]);
-    const layoutNote = document.createElement("p");
-    layoutNote.className = "help";
-    layoutNote.textContent = "Conversion keeps reading order. Grid assigns new cells. Returning to freeform restores saved positions.";
-    fields.append(layoutNote);
-    number("Gap", "gap");
-    number("Padding", "padding");
-    field("Alignment", entry.block.align, ({ block }, value) => {
-      if (!value) delete block.align;
-      else block.align = value;
-    }, [{ value: "", label: "Default" }, "start", "center", "end", "stretch"]);
-    field("Clipping", entry.block.clip ? "clip" : "visible", ({ block }, value) => {
-      block.clip = value === "clip";
-    }, ["visible", "clip"]);
-    for (const [key, label] of [["background", "Background"], ["border", "Border"]]) {
-      field(label + " color", entry.block[key], ({ block }, value) => {
-        if (value === "") delete block[key];
-        else block[key] = value;
-      }).placeholder = "#ffffff";
-    }
-  }
-  if (entry.parent?.layout === "freeform") {
-    for (const [key, label] of [["x", "X"], ["y", "Y"], ["width", "Placed width"], ["height", "Placed height"]]) {
-      field(label, freePlacement(entry.block, entry.index)[key], ({ block, index }, value) => {
-        if (value === "") return;
-        const placement = { ...freePlacement(block, index), [key]: Number(value) };
-        block.placement ??= {};
-        block.placement.free = placement;
-      }).type = "number";
-    }
-  }
-  if (entry.block.layout === "grid") {
-    number("Columns", "columns");
-    number("Rows", "rows");
-  }
-  if (entry.parent?.layout === "grid") {
-    const grid = entry.block.placement?.grid;
-    for (const [key, label] of [["column", "Column"], ["row", "Row"], ["columns", "Column span"], ["rows", "Row span"]]) {
-      field(label, grid?.[key], ({ block, parent, index }, value) => {
-        if (value === "") { if (block.placement) delete block.placement.grid; return; }
-        const columns = parent.columns ?? 2;
-        block.placement ??= {};
-        block.placement.grid ??= { column: index % columns + 1,
-          row: Math.min(Math.floor(index / columns) + 1, parent.rows ?? 2), columns: 1, rows: 1 };
-        block.placement.grid[key] = Number(value);
-      }).type = "number";
-    }
-  }
-  if (entry.parent && ["grid", "freeform"].includes(entry.parent.layout)) {
-    action("Bring forward", () => edit(selection => changeStack(selection, 1)));
-    action("Send backward", () => edit(selection => changeStack(selection, -1)));
-  }
-  for (const property of contentModules.get(entry.block.type)?.properties ?? []) {
-    field(property.label, entry.block.data[property.key],
-      ({ block }, value) => { block.data[property.key] = value; }, property.options);
-  }
-  if (entry.parent) {
-    for (const [label, direction] of [["Earlier in reading order", -1], ["Later in reading order", 1]]) {
-      action(label, () => edit(({ parent }) => reorderBlocks(parent, selectedIds, direction)));
-    }
-    action("Duplicate", () => edit(({ parent }) => {
-      const selection = parent.children.filter(block => selectedIds.includes(block.id));
-      const copies = selection.map(cloneBlock);
-      parent.children.splice(parent.children.indexOf(selection.at(-1)) + 1, 0, ...copies);
-      selectedIds = copies.map(block => block.id);
-      activeId = selectedIds.at(-1);
-    }));
-    action("Delete", () => edit(({ parent }) => {
-      parent.children = parent.children.filter(block => !selectedIds.includes(block.id));
-      activeId = parent.id;
-      selectedIds = [parent.id];
-    }));
-    const targets = [];
-    function gather(block) {
-      if (!block.children || selectedIds.includes(block.id)) return;
-      if (block.id !== entry.parent.id) targets.push(block);
-      block.children.forEach(gather);
-    }
-    gather(root);
-    if (targets.length) {
-      const target = document.createElement("select");
-      target.setAttribute("aria-label", "Destination container");
-      for (const block of targets) target.add(new Option(labelBlock(block, contentModules), block.id));
-      fields.append(target);
-      action("Move into container", () => edit((_, data) => {
-        const ids = locate(data.root, activeId).parent.children.map(item => item.id).filter(id => selectedIds.includes(id));
-        transferBlocks(data.root, ids, target.value);
-      }));
-    }
-  }
-
-  const insert = document.createElement("select");
-  insert.setAttribute("aria-label", "Block to add");
-  for (const [type, module] of contentModules) {
-    if (module.create) insert.add(new Option(module.label, type));
-  }
-  for (const layout of layouts.keys()) insert.add(new Option(layout + " container", "container:" + layout));
-  fields.append(insert);
-  action("Add block", () => {
-    const block = insert.value.startsWith("container:")
-      ? createContainer(insert.value.slice("container:".length))
-      : createContent(insert.value, contentModules.get(insert.value));
-    const previous = activeId;
-    activeId = block.id;
-    selectedIds = [block.id];
-    if (!changeDocument(data => {
-      const selection = locate(data.root, entry.block.id);
-      (selection.block.children ? selection.block : selection.parent).children.push(block);
-    })) {
-      activeId = previous;
-      selectedIds = [previous];
-    }
-  });
-}
-
 function commitBlock(id, module, markdown, typing = false) {
   try {
     history.commit(data => {
-      const block = contentBlocks(data.root).find(candidate => candidate.id === id);
+      const block = locate(data.root, id)?.block;
+      if (!block) throw new Error("This block is unavailable.");
       module.writeSource(block.data, markdown);
     }, typing ? id : undefined);
     report();
@@ -311,26 +164,26 @@ function commitBlock(id, module, markdown, typing = false) {
 }
 
 function stepHistory(direction) {
-  if (hasDraft() || !history[direction]()) return;
-  if (currentView === "edit" && editingMode === "content") {
-    const blocks = contentBlocks(history.current.root);
-    if (blocks.every(block => block.type === "markdown") && blocks.length === editors.size
-        && blocks.every(block => editors.has(block.id))) {
-      for (const block of blocks) editors.get(block.id).sync(block.data);
-    } else renderView();
-  } else renderView();
+  if (hasDraft()) return;
+  const previousPreset = JSON.stringify(history.current.preset);
+  if (!history[direction]()) return;
+  if (JSON.stringify(history.current.preset) !== previousPreset) syncActivePreset(history.current.preset);
+  renderView();
   report(direction === "undo" ? "Undid last change." : "Redid last change.");
   updateStatus();
 }
 
 function renderView() {
   source = null;
-  for (const editor of editors.values()) editor.destroy();
-  editors.clear();
   history.endTyping();
   for (const button of viewButtons) button.setAttribute("aria-current", button.dataset.view === currentView);
-  byId("command-bar").hidden = currentView === "preview";
-  byId("sidebar").hidden = currentView !== "edit" || editingMode !== "composition";
+  byId("command-bar").dataset.screen = currentView;
+  const composition = currentView === "edit" && editingMode === "composition";
+  byId("hierarchy-panel").hidden = !composition || activePreset.panels?.hierarchy === false;
+  byId("properties").hidden = !composition || activePreset.panels?.properties === false;
+  byId("explorer").hidden = !explorerOpen || activePreset.panels?.explorer === false;
+  byId("files").setAttribute("aria-expanded", !byId("explorer").hidden);
+  byId("sidebar").hidden = byId("hierarchy-panel").hidden && byId("properties").hidden;
   byId("compose").setAttribute("aria-current", editingMode === "composition");
   byId("content").setAttribute("aria-current", editingMode === "content");
   if (!locate(history.current.root, activeId)) {
@@ -339,16 +192,23 @@ function renderView() {
   }
   selectedIds = selectedIds.filter(id => locate(history.current.root, id));
   byId("spatial-view").value = spatialView;
+  byId("spatial-view").disabled = currentView === "source";
   byId("camera-tools").hidden = currentView === "source" || spatialView !== "canvas";
   byId("zoom-level").textContent = Math.round(camera.zoom * 100) + "%";
 
+  const pages = pageBlocks(history.current.root);
+  camera.page = Math.min(camera.page, Math.max(0, pages.length - 1));
+  byId("page-tools").hidden = currentView === "source" || spatialView !== "paged";
+  byId("previous-page").disabled = camera.page === 0;
+  byId("next-page").disabled = camera.page >= pages.length - 1;
+  byId("add-page").hidden = currentView !== "edit";
+  byId("page-number").textContent = pages.length ? (camera.page + 1) + " / " + pages.length : "No fixed pages";
   if (currentView === "source") {
+    paperRenderer.destroy();
     renderSource();
-  } else if (currentView === "preview" || editingMode === "composition") {
-    showPaper(workspace, history.current, undefined, spatialView, camera);
-    if (editingMode === "composition" && currentView === "edit") activate(activeId ?? history.current.root.id, false, selectedIds.length > 0);
   } else {
-    showPaper(workspace, history.current, (host, block, module) => {
+    const contentMode = currentView === "edit" && editingMode === "content";
+    const paper = paperRenderer.render(history.current, contentMode ? (host, block, module) => {
       const editor = module.mountEditor(host, block.data, {
         commit: (markdown, typing) => commitBlock(block.id, module, markdown, typing),
         activate: () => { if (activeId !== block.id) activate(block.id); },
@@ -357,8 +217,23 @@ function renderView() {
         endTyping: () => history.endTyping(),
       });
       editors.set(block.id, editor);
-    }, spatialView, camera);
-    activate(activeId ?? editors.keys().next().value);
+      const destroy = editor.destroy;
+      editor.destroy = () => { editors.delete(block.id); destroy(); };
+      return editor;
+    } : undefined);
+    framePaper(workspace, paper, history.current, spatialView, camera);
+    if (currentView === "edit") {
+      const firstVisible = paper.querySelector(":scope.paged-paper > :not(.outside-page) .content-block")?.dataset.blockId;
+      activate(activeId ?? (composition ? history.current.root.id : firstVisible ?? editors.keys().next().value),
+        false, selectedIds.length > 0);
+    } else {
+      moduleTools.replaceChildren();
+      for (const host of workspace.querySelectorAll("[data-selected], [data-manipulate]")) {
+        delete host.dataset.selected;
+        delete host.dataset.manipulate;
+      }
+      workspace.querySelector("[data-resize]")?.remove();
+    }
   }
   updateStatus();
 }
@@ -370,7 +245,7 @@ function updateCamera() {
 }
 
 function resetCamera() {
-  Object.assign(camera, { x: 0, y: 0, zoom: 1 });
+  Object.assign(camera, { x: 0, y: 0, zoom: 1, page: 0 });
   updateCamera();
 }
 
@@ -379,46 +254,40 @@ function zoom(factor) {
   updateCamera();
 }
 
+let sourceSelection;
+
 function renderSource() {
   const blocks = sourceBlocks();
-  const block = blocks.find(candidate => candidate.id === activeId) ?? blocks[0];
-  if (!block) {
-    const message = document.createElement("p");
-    message.textContent = "This document has no editable source blocks.";
-    workspace.replaceChildren(message);
-    return;
-  }
-  activeId = block.id;
-  const module = contentModules.get(block.type);
+  const id = sourceSelection ?? (blocks.some(block => block.id === activeId) ? activeId : blocks[0]?.id);
+  const block = blocks.find(candidate => candidate.id === id);
+  const module = block && contentModules.get(block.type);
+  if (block) activeId = block.id;
   const panel = document.createElement("section");
   panel.className = "source-panel";
-  panel.innerHTML = '<label for="source-block">Block</label><select id="source-block"></select>'
+  panel.innerHTML = '<label for="source-block">Source to edit</label><select id="source-block"></select>'
     + '<label for="block-source"></label><textarea id="block-source" spellcheck="false"></textarea>'
     + '<div class="source-actions"><button>Apply</button><button>Discard</button></div>';
 
   const selection = panel.querySelector("select");
-  for (const [index, candidate] of blocks.entries()) {
+  selection.add(new Option("Document JSON", "", false, !block));
+  for (const candidate of blocks) {
     const candidateModule = contentModules.get(candidate.type);
     const firstLine = candidateModule.readSource(candidate.data).split("\n", 1)[0];
-    selection.add(new Option((index + 1) + " · " + (firstLine.slice(0, 56) || candidateModule.sourceLabel),
-      candidate.id, false, candidate.id === activeId));
+    selection.add(new Option(candidate.label || firstLine.slice(0, 56) || candidateModule.sourceLabel,
+      candidate.id, false, candidate.id === block?.id));
   }
-  selection.hidden = blocks.length < 2;
-  panel.querySelector('label[for="source-block"]').hidden = selection.hidden;
   selection.addEventListener("change", () => {
-    if (!discardDraft()) {
-      selection.value = activeId;
-      return;
-    }
-    activeId = selection.value;
+    if (!discardDraft()) { selection.value = block?.id ?? ""; return; }
+    sourceSelection = selection.value;
     renderView();
     byId("source-block").focus();
   });
 
   const field = panel.querySelector("textarea");
-  panel.querySelector('label[for="block-source"]').textContent = module.sourceLabel;
+  panel.querySelector('label[for="block-source"]').textContent = module?.sourceLabel ?? "Document source (resources omitted)";
   const [apply, discard] = panel.querySelectorAll("button");
-  field.value = module.readSource(block.data);
+  const { resources, ...composition } = history.current;
+  field.value = block ? module.readSource(block.data) : JSON.stringify(composition, null, 2);
   source = { field, original: field.value };
 
   function refreshDraft() {
@@ -427,10 +296,26 @@ function renderSource() {
   }
   field.addEventListener("input", refreshDraft);
   apply.addEventListener("click", () => {
-    if (!commitBlock(block.id, module, field.value)) return;
-    source.original = field.value;
+    if (block) {
+      if (!commitBlock(block.id, module, field.value)) return;
+      source.original = field.value;
+      refreshDraft();
+    } else {
+      try {
+        const next = JSON.parse(field.value);
+        if (Object.hasOwn(next, "resources")) throw new Error("Resource bytes are managed through the editor.");
+        if (resources) next.resources = resources;
+        validateDocument(next);
+        const previousPreset = JSON.stringify(history.current.preset);
+        history.commit(draft => {
+          for (const key of Object.keys(draft)) delete draft[key];
+          Object.defineProperties(draft, Object.getOwnPropertyDescriptors(next));
+        });
+        if (JSON.stringify(next.preset) !== previousPreset) syncActivePreset(next.preset);
+        renderView();
+      } catch (error) { report(error.message, true); return; }
+    }
     report("Source applied.");
-    refreshDraft();
   });
   discard.addEventListener("click", () => {
     field.value = source.original;
@@ -461,34 +346,26 @@ async function fileOperation(operation, action) {
   }
 }
 
-function open() {
+async function openFile(file, handle) {
+  const format = formatForFile(file.name);
+  const data = format.decode(await file.text());
+  if ((history.dirty || hasDraft()) && !window.confirm("Discard your unsaved changes and open this file?")) {
+    report("Open canceled.");
+    return;
+  }
+  loadDocument(data, { handle, filename: file.name, format });
+  report("Opened " + file.name + ".");
+}
+
+function open(importOnly = false) {
   return fileOperation("Open", async () => {
-    const result = await pickDocument();
-    if (!result?.file) {
-      report("Open canceled.");
-      return;
-    }
-    const { handle, file } = result;
-    const format = formatForFile(file.name);
-    const data = format.decode(await file.text());
-    if ((history.dirty || hasDraft()) && !window.confirm("Discard your unsaved changes and open this file?")) {
-      report("Open canceled.");
-      return;
-    }
-    history = new DocumentHistory(data, true);
-    destination = { handle, filename: file.name, format };
-    currentView = "edit";
-    spatialView = data.preset.view;
-    resetCamera();
-    activeId = undefined;
-    selectedIds = [];
-    workspace.scrollTo(0, 0);
-    renderView();
-    report("Opened " + file.name + ".");
+    const result = await pickDocument(importOnly);
+    if (!result?.file) { report("Open canceled."); return; }
+    await openFile(result.file, result.handle);
   });
 }
 
-function save(formatName) {
+function save(formatName, target) {
   if (hasDraft()) {
     report("Apply or discard the source draft before saving.", true);
     return;
@@ -499,13 +376,27 @@ function save(formatName) {
     const format = formats.get(formatName) ?? destination?.format ?? formats.get("html");
     const stem = snapshot.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").trim().replace(/[. ]+$/, "") || "note";
     const filename = (!formatName && destination?.filename) || stem + format.extension;
+    if (target === "folder") {
+      let exists = false;
+      try { await directory.getFileHandle(filename); exists = true; }
+      catch (error) { if (error.name !== "NotFoundError") throw error; }
+      if (exists && !window.confirm("Replace " + filename + " in the workspace folder?")) {
+        report("Save canceled.");
+        return;
+      }
+    }
     const saved = await saveDocument(snapshot, {
       handle: formatName ? undefined : destination?.handle, format, filename,
+      directory: target === "folder" ? directory : undefined, downloadOnly: target === "download",
     });
     if (saved) {
       destination = saved;
       history.markSaved(snapshot);
       report("Saved " + saved.filename + ".");
+      if (target === "folder") {
+        try { await refreshFolder(); }
+        catch { report("Saved " + saved.filename + ". The folder listing could not refresh."); }
+      }
     } else {
       report("Requested a download of " + filename + ".");
     }
@@ -516,10 +407,69 @@ workspace.addEventListener("click", event => {
   if (currentView !== "edit") return;
   const hit = event.target.closest("[data-block-id]");
   if (!hit) return;
-  event.target.closest("a") && event.preventDefault();
+  if (event.target.closest("a")) event.preventDefault();
   if (editingMode === "composition" && hit.dataset.blockId === activeId && !event.shiftKey) return;
   activate(hit.dataset.blockId, event.shiftKey);
 });
+
+function syncActivePreset(preset) {
+  activePreset = structuredClone(preset);
+  spatialView = preset.view;
+  editingMode = preset.mode ?? "content";
+}
+
+function loadDocument(data, file) {
+  const next = new DocumentHistory(data, !!file);
+  paperRenderer.destroy();
+  history = next;
+  destination = file;
+  syncActivePreset(data.preset);
+  currentView = "edit";
+  resetCamera();
+  activeId = sourceSelection = undefined;
+  selectedIds = [];
+  workspace.scrollTo(0, 0);
+  renderView();
+}
+
+function changePage(delta) {
+  camera.page = Math.max(0, camera.page + delta);
+  activeId = undefined;
+  selectedIds = [];
+  renderView();
+  workspace.scrollTo(0, 0);
+}
+byId("previous-page").addEventListener("click", () => changePage(-1));
+byId("next-page").addEventListener("click", () => changePage(1));
+byId("add-page").addEventListener("click", () => {
+  changeDocument(data => {
+    newPage(data.root, data.preset);
+    camera.page = pageBlocks(data.root).length - 1;
+    activeId = undefined;
+    selectedIds = [];
+  });
+});
+
+bindPresetControls({
+  current: () => activePreset,
+  replace(preset) {
+    if (!discardDraft()) return false;
+    syncActivePreset(preset);
+    renderView();
+    return true;
+  },
+  create(preset, title) {
+    if ((history.dirty || hasDraft()) && !window.confirm("Discard unsaved changes and create a new document?")) return false;
+    loadDocument(configuredDocument(preset, title));
+    return true;
+  },
+  save() {
+    if (hasDraft()) { report("Apply or discard the source draft first.", true); return; }
+    if (changeDocument(data => { data.preset = structuredClone(activePreset); })) report("Document preset updated. Save the file to keep it.");
+  },
+  report,
+});
+bindCommandPalette();
 
 byId("spatial-view").addEventListener("change", event => {
   spatialView = event.target.value;
@@ -545,7 +495,8 @@ workspace.addEventListener("pointerdown", event => {
     if (!selectedIds.includes(id)) activate(id);
     gesture = { kind: "block", node, id, startX: event.clientX, startY: event.clientY,
       resize: event.target.hasAttribute("data-resize"), left: Number.parseFloat(node.style.left),
-      top: Number.parseFloat(node.style.top), width: node.offsetWidth, height: node.offsetHeight };
+      top: Number.parseFloat(node.style.top), width: node.offsetWidth, height: node.offsetHeight,
+      originalWidth: node.style.width, originalHeight: node.style.height };
   } else return;
   event.preventDefault();
   gesture.pointerId = event.pointerId;
@@ -579,8 +530,22 @@ function endGesture(event, canceled) {
   if (gesture?.pointerId !== event.pointerId) return;
   const finished = gesture;
   gesture = undefined;
-  if (finished.kind !== "block" || (!finished.dx && !finished.dy)) return;
-  if (canceled) { renderView(); return; }
+  if (finished.kind === "pan") {
+    if (canceled) {
+      camera.x = finished.x;
+      camera.y = finished.y;
+      updateCamera();
+    }
+    return;
+  }
+  if (!finished.dx && !finished.dy) return;
+  if (canceled) {
+    Object.assign(finished.node.style, {
+      left: finished.left + "px", top: finished.top + "px",
+      width: finished.originalWidth, height: finished.originalHeight,
+    });
+    return;
+  }
   const { id, dx, dy, resize } = finished;
   const ids = resize ? [id] : selectedIds.includes(id) ? selectedIds : [id];
   if (!changeDocument(data => {
@@ -603,12 +568,18 @@ for (const [id, mode] of [["compose", "composition"], ["content", "content"]]) {
   });
 }
 
-byId("open").addEventListener("click", open);
+byId("open").addEventListener("click", () => open());
 byId("save").addEventListener("click", () => save());
-byId("save-as").addEventListener("click", () => {
+function chooseSaveFormat(target) {
+  saveTarget = target;
+  byId("save-title").textContent = target === "folder" ? "Save a copy to folder" : target === "download" ? "Download" : "Save as";
   saveOptions.returnValue = "";
   saveOptions.showModal();
-});
+}
+byId("save-as").addEventListener("click", () => chooseSaveFormat());
+byId("save-to-folder").addEventListener("click", () => chooseSaveFormat("folder"));
+byId("download").addEventListener("click", () => chooseSaveFormat("download"));
+byId("import").addEventListener("click", () => open(true));
 saveOptions.addEventListener("close", () => {
   if (!formats.has(saveOptions.returnValue)) {
     report("Save canceled.");
@@ -619,7 +590,7 @@ for (const button of saveOptions.querySelectorAll("button")) {
     if (!formats.has(button.value)) return;
     event.preventDefault();
     saveOptions.close(button.value);
-    save(button.value);
+    save(button.value, saveTarget);
   });
 }
 byId("undo").addEventListener("click", () => stepHistory("undo"));
@@ -629,6 +600,7 @@ for (const button of viewButtons) {
   button.addEventListener("click", () => {
     if (button.dataset.view === currentView || !discardDraft()) return;
     currentView = button.dataset.view;
+    sourceSelection = undefined;
     workspace.scrollTo(0, 0);
     renderView();
     report();
@@ -638,10 +610,13 @@ for (const button of viewButtons) {
 document.addEventListener("keydown", event => {
   if (event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey)) return;
   const key = event.key.toLowerCase();
-  if (key === "s" && !saveOptions.open) {
+  if (key === "k" && !document.querySelector("dialog[open]")) {
+    event.preventDefault();
+    byId("commands").click();
+  } else if (key === "s" && !document.querySelector("dialog[open]")) {
     event.preventDefault();
     save();
-  } else if ((key === "z" || key === "y") && event.target.tagName !== "TEXTAREA" && !saveOptions.open) {
+  } else if ((key === "z" || key === "y") && !event.target.matches("textarea, input, select") && !document.querySelector("dialog[open]")) {
     event.preventDefault();
     stepHistory(key === "y" || event.shiftKey ? "redo" : "undo");
   }
@@ -650,5 +625,69 @@ window.addEventListener("beforeunload", event => {
   if (!history.dirty && !hasDraft()) return;
   event.preventDefault();
 });
+
+byId("files").addEventListener("click", () => {
+  if (activePreset.panels?.explorer === false) {
+    report("Enable the Files panel in Presets to open it.");
+    return;
+  }
+  explorerOpen = !explorerOpen;
+  byId("explorer").hidden = !explorerOpen;
+  byId("files").setAttribute("aria-expanded", explorerOpen);
+});
+
+function fileButton(host, name, run) {
+  const button = document.createElement("button");
+  button.textContent = name;
+  button.dataset.openFile = "";
+  button.addEventListener("click", run);
+  host.append(button);
+}
+
+async function refreshFolder(selected = directory) {
+  const handles = await listDocuments(selected);
+  const listing = byId("folder-files");
+  listing.replaceChildren();
+  for (const handle of handles) {
+    fileButton(listing, handle.name, () => fileOperation("Open", async () => openFile(await handle.getFile(), handle)));
+  }
+  directory = selected;
+  byId("folder-name").textContent = directory.name + (handles.length ? "" : " · No Penbook files");
+  byId("refresh-folder").hidden = false;
+  byId("save-to-folder").hidden = false;
+}
+
+byId("choose-folder").addEventListener("click", () => fileOperation("Choose folder", async () => {
+  if (!window.showDirectoryPicker) throw new Error("Folder access is unavailable. Use Import or Download.");
+  const selected = await window.showDirectoryPicker({ mode: "readwrite" });
+  await refreshFolder(selected);
+  report("Opened workspace " + selected.name + ".");
+}));
+byId("refresh-folder").addEventListener("click", () => fileOperation("Refresh folder", async () => {
+  await refreshFolder();
+  report("Folder listing refreshed.");
+}));
+
+for (const [stem, name] of [
+  ["workshop-note", "Workshop follow-up"],
+  ["architectural-sheet", "Architectural sheet"],
+  ["moodboard", "Moodboard"],
+  ["paged-notebook", "Paged notebook"],
+  ["mixed-composition", "Mixed composition"],
+]) {
+  fileButton(byId("demo-files"), name, () => fileOperation("Open", async () => {
+    const filename = stem + ".html";
+    const response = await fetch(import.meta.env.BASE_URL + "demos/" + filename);
+    if (!response.ok) throw new Error("The demo could not be loaded.");
+    await openFile(new File([await response.blob()], filename, { type: "text/html" }));
+  }));
+}
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js")
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => { byId("offline-state").textContent = "Ready offline"; })
+    .catch(() => { byId("offline-state").textContent = "Offline setup unavailable"; });
+}
 
 renderView();

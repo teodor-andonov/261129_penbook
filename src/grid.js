@@ -1,4 +1,4 @@
-export function integer(value, min = 1, max = 100) {
+function integer(value, min = 1, max = 100) {
   return Number.isInteger(value) && value >= min && value <= max;
 }
 
@@ -30,4 +30,3 @@ export const gridLayout = {
     host.style.gridRow = area.row + " / span " + area.rows;
   },
 };
-

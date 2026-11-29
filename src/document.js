@@ -1,5 +1,6 @@
+import { panelNames } from "./presets.js";
 import { sizeModes } from "./spatial.js";
-import { validateResources } from "./visual-modules.js";
+import { validateResources } from "./resources.js";
 
 export const contentModules = new Map();
 export const layouts = new Map();
@@ -22,6 +23,22 @@ export function validateDocument(document) {
     "Expected a Penbook version 1 document.");
   requireValue(identifier(document.id) && identifier(document.title), "The document needs an ID and title.");
   requireValue(record(document.preset) && views.has(document.preset.view), "Unsupported document view.");
+  const { mode, panels, pageTemplate, documentTemplate, newContainer } = document.preset;
+  requireValue(mode === undefined || ["composition", "content"].includes(mode), "Unsupported editing mode.");
+  requireValue(panels === undefined || (record(panels) && Object.entries(panels).every(([key, value]) =>
+    panelNames.includes(key) && typeof value === "boolean")), "Invalid preset panels.");
+  requireValue(newContainer === undefined || (record(newContainer)
+    && Object.entries(newContainer).every(([key, value]) => ["gap", "padding"].includes(key)
+      && Number.isFinite(value) && value >= 0)), "Invalid defaults for new containers.");
+  for (const template of [pageTemplate, documentTemplate]) {
+    if (template === undefined) continue;
+    validateDocument({ format: "penbook", version: 1, id: "template", title: "Template",
+      preset: { view: "scroll" }, root: template });
+  }
+  if (pageTemplate !== undefined) {
+    requireValue(Number.isFinite(pageTemplate.width) && Number.isFinite(pageTemplate.height),
+      "A page template requires a fixed width and height.");
+  }
   requireValue(record(document.root) && document.root.kind === "container", "The root must be a container.");
 
   if (document.resources !== undefined) {
@@ -69,19 +86,6 @@ export function validateDocument(document) {
     contentModules.get(block.type)?.validate(block.data);
   }
   return document;
-}
-
-export function emptyNote() {
-  return {
-    format: "penbook", version: 1, id: crypto.randomUUID(), title: "Untitled note",
-    preset: { view: "scroll" },
-    root: {
-      id: crypto.randomUUID(), kind: "container", layout: "vertical-flow", width: 680,
-      children: [{
-        id: crypto.randomUUID(), kind: "content", type: "markdown", data: { markdown: "" },
-      }],
-    },
-  };
 }
 
 export function contentBlocks(block) {

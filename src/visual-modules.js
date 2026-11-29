@@ -1,4 +1,5 @@
-const imageTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp"]);
+import { imageTypes } from "./resources.js";
+
 const fitOptions = ["contain", "cover", "fill"];
 const fitProperty = { key: "fit", label: "Image fit", options: fitOptions };
 const svgNamespace = "http://www.w3.org/2000/svg";
@@ -6,15 +7,6 @@ const svgElements = new Set("svg g title desc path rect circle ellipse line poly
 const svgAttributes = new Set(("viewBox width height x y x1 y1 x2 y2 cx cy r rx ry d points fill fill-opacity "
   + "fill-rule stroke stroke-width stroke-opacity stroke-dasharray stroke-linecap stroke-linejoin opacity "
   + "transform preserveAspectRatio font-size font-family font-weight text-anchor dominant-baseline").split(" "));
-
-export function validateResources(resources) {
-  for (const resource of Object.values(resources)) {
-    if (!resource || !imageTypes.has(resource.mime) || typeof resource.bytes !== "string"
-        || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(resource.bytes)) {
-      throw new Error("Invalid embedded image resource.");
-    }
-  }
-}
 
 function pickFile(accept) {
   return new Promise(resolve => {
@@ -40,6 +32,7 @@ async function readImage(file) {
 
 export const imageModule = {
   label: "Image",
+  resources: data => data.resource ? [data.resource] : [],
   create: () => ({ resource: null, alt: "", caption: "", fit: "contain" }),
   properties: [{ key: "alt", label: "Alternative text" }, { key: "caption", label: "Caption" }, fitProperty],
   validate(data) {

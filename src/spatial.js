@@ -52,8 +52,8 @@ export const freeform = {
   arrange(host, block) {
     host.classList.add("freeform");
     const bounds = freeBounds(block);
-    if (!Number.isFinite(block.width) && block.width !== "fill") host.style.width = (bounds.right - bounds.left) + "px";
-    if (!Number.isFinite(block.height) && block.height !== "fill") host.style.height = (bounds.bottom - bounds.top) + "px";
+    if (!Number.isFinite(block.width) && block.width !== "fill") host.style.width = (bounds.right - bounds.left + (block.padding ?? 0) * 2) + "px";
+    if (!Number.isFinite(block.height) && block.height !== "fill") host.style.height = (bounds.bottom - bounds.top + (block.padding ?? 0) * 2) + "px";
     return bounds;
   },
   place(host, child, index, block, bounds) {
@@ -69,11 +69,14 @@ export const freeform = {
 export const canvasView = {
   frame(host, paper, camera) {
     const factor = camera.zoom;
-    const frame = document.createElement("div");
-    frame.className = "canvas-frame";
-    frame.append(paper);
+    let frame = host.firstElementChild;
+    if (!frame?.classList.contains("canvas-frame")) {
+      frame = document.createElement("div");
+      frame.className = "canvas-frame";
+      host.replaceChildren(frame);
+    }
+    if (frame.firstElementChild !== paper) frame.replaceChildren(paper);
     paper.style.transform = "translate(" + camera.x + "px, " + camera.y + "px) scale(" + factor + ")";
-    host.replaceChildren(frame);
   },
 };
 
@@ -114,4 +117,3 @@ export function convertLayout(block, next) {
   }
   block.layout = next;
 }
-

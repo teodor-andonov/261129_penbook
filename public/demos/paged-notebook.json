@@ -1,0 +1,78 @@
+{
+  "format": "penbook",
+  "version": 1,
+  "id": "notebook-demo",
+  "title": "Hillside field notes",
+  "preset": {
+    "view": "paged",
+    "mode": "content",
+    "pageTemplate": {
+      "id": "page-template",
+      "kind": "container",
+      "layout": "vertical-flow",
+      "children": [
+        {
+          "id": "page-template-text",
+          "kind": "content",
+          "type": "markdown",
+          "data": {
+            "markdown": "## Field notes\n\nRecord an observation here."
+          }
+        }
+      ],
+      "width": 660,
+      "height": 860,
+      "padding": 54,
+      "background": "#fffefa",
+      "clip": true
+    }
+  },
+  "root": {
+    "id": "pages",
+    "kind": "container",
+    "layout": "vertical-flow",
+    "children": [
+      {
+        "id": "page-cover",
+        "kind": "container",
+        "layout": "vertical-flow",
+        "children": [
+          {
+            "id": "page-cover-content",
+            "kind": "content",
+            "type": "markdown",
+            "data": {
+              "markdown": "# Hillside field notes\n\n28 November 2026\n\n- Mark the approach from the south.\n- Check the view from the ridge."
+            }
+          }
+        ],
+        "width": 660,
+        "height": 860,
+        "padding": 54,
+        "label": "Walk notes",
+        "background": "#fffefa"
+      },
+      {
+        "id": "page-second",
+        "kind": "container",
+        "layout": "vertical-flow",
+        "children": [
+          {
+            "id": "page-second-content",
+            "kind": "content",
+            "type": "markdown",
+            "data": {
+              "markdown": "## Next visit\n\nBring the site plan and a tape measure."
+            }
+          }
+        ],
+        "width": 660,
+        "height": 860,
+        "padding": 54,
+        "label": "Next visit",
+        "background": "#fffefa"
+      }
+    ],
+    "padding": 16
+  }
+}

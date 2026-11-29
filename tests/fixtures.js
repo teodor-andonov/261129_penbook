@@ -97,3 +97,34 @@ export function mixed() {
     ], { width: 620, height: 174, clip: true, background: "#eeece5", label: "Clipped board" }),
   ], { width: 730, height: "auto", padding: 34 }), { resources: illustration() });
 }
+
+export function notebook() {
+  const cover = container("page-cover", "vertical-flow", [
+    text("page-cover-content", "# Hillside field notes\n\n28 November 2026\n\n- Mark the approach from the south.\n- Check the view from the ridge."),
+  ], { width: 660, height: 860, padding: 54, label: "Walk notes", background: "#fffefa" });
+  const second = container("page-second", "vertical-flow", [
+    text("page-second-content", "## Next visit\n\nBring the site plan and a tape measure."),
+  ], { width: 660, height: 860, padding: 54, label: "Next visit", background: "#fffefa" });
+  const template = container("page-template", "vertical-flow", [
+    text("page-template-text", "## Field notes\n\nRecord an observation here."),
+  ], { width: 660, height: 860, padding: 54, background: "#fffefa", clip: true });
+  return doc("notebook-demo", "Hillside field notes", container("pages", "vertical-flow", [cover, second], { padding: 16 }),
+    { preset: { view: "paged", mode: "content", pageTemplate: template } });
+}
+
+export function stress() {
+  const children = Array.from({ length: 240 }, (_, index) => index % 12 === 0
+    ? image("stress-image-" + index, "Reference " + (index + 1), { height: 76 })
+    : text("stress-text-" + index, "### Observation " + (index + 1) + "\n\nCheck access, daylight and the view from the trail."));
+  return doc("stress-demo", "Stress fixture (240 blocks)", container("stress-root", "vertical-flow", children, { width: 680 }),
+    { preset: { view: "scroll", mode: "composition" }, resources: illustration() });
+}
+
+export function workshop() {
+  const root = container("workshop-note", "vertical-flow", [
+    text("workshop-heading", "# Workshop follow-up\n\nSend the draft agenda by Thursday. Leave *ten minutes* for questions."),
+    image("workshop-image", "Field station study for the workshop", { height: 205 }),
+    text("workshop-checklist", "## Before Friday\n\n- Confirm the room.\n- Print the handouts.\n- Review the site study."),
+  ], { width: 680, height: "auto" });
+  return doc("workshop-demo", "Workshop follow-up", root, { resources: illustration() });
+}

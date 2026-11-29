@@ -5,8 +5,8 @@ const fileTypes = [...formats].map(([name, format]) => ({
   accept: { [format.mime]: [format.extension] },
 }));
 
-export async function pickDocument() {
-  if (typeof window.showOpenFilePicker === "function") {
+export async function pickDocument(importOnly = false) {
+  if (!importOnly && typeof window.showOpenFilePicker === "function") {
     const [handle] = await window.showOpenFilePicker({ types: fileTypes, multiple: false });
     return { file: await handle.getFile(), handle };
   }
@@ -20,10 +20,11 @@ export async function pickDocument() {
   });
 }
 
-export async function saveDocument(data, { handle, format, filename }) {
+export async function saveDocument(data, { handle, format, filename, downloadOnly = false, directory }) {
   const text = format.encode(data);
   const supportsSavePicker = typeof window.showSaveFilePicker === "function";
-  if (!handle && supportsSavePicker) {
+  if (directory && !handle) handle = await directory.getFileHandle(filename, { create: true });
+  if (!handle && !downloadOnly && supportsSavePicker) {
     handle = await window.showSaveFilePicker({
       suggestedName: filename,
       excludeAcceptAllOption: true,
@@ -32,7 +33,7 @@ export async function saveDocument(data, { handle, format, filename }) {
     if (formatForFile(handle.name) !== format) throw new Error("Use the " + format.extension + " extension.");
   }
 
-  if (handle) {
+  if (handle && !downloadOnly) {
     const stream = await handle.createWritable();
     try {
       await stream.write(text);
@@ -51,4 +52,12 @@ export async function saveDocument(data, { handle, format, filename }) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
   return undefined;
+}
+
+export async function listDocuments(directory) {
+  const files = [];
+  for await (const handle of directory.values()) {
+    if (handle.kind === "file" && /\.(html|json)$/i.test(handle.name)) files.push(handle);
+  }
+  return files.sort((a, b) => a.name.localeCompare(b.name));
 }
