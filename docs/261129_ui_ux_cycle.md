@@ -1,14 +1,14 @@
 # Penbook UI and UX cycle
 
-Make Penbook comfortable to use for everyday editing. Keep the document in view and make the next action easy to find.
+Make Penbook comfortable to use for everyday editing. Start with arranging a board or sheet. Keep the document in view and make the next action easy to find.
 
 ## In scope
 
-- Review the current app against the [Prototype 01 brief](PENBOOK_PROTOTYPE_01.md) and use the findings to guide the redesign.
-- Redesign the interface in clean greyscale with one highlight colour and a dark theme that reverses the light and dark interface colours.
-- Improve how people find tools, edit content, and move between tasks. Design the board and sheet workflow first.
+- Redesign the desktop editor around the document, with clear editing modes, a place for file actions, and visible commands for the current task.
+- Use clean greyscale with one accent colour and a dark app theme. The document follows its own settings in either theme.
+- Design the board and sheet workflow first. Use the workshop note and the paged notebook to check that the shared interface also supports continuous writing and page navigation.
 
-See the [Prototype 01 audit](261129_prototype_01_audit.md) for test results and design findings.
+The [Prototype 01 audit](261129_prototype_01_audit.md) records the baseline and the [acceptance brief](PENBOOK_PROTOTYPE_01.md#11-acceptance-and-verification) defines the existing workflows to preserve.
 
 ## Editing modes
 
@@ -18,25 +18,31 @@ When switching modes, the proposed behaviour is to keep the current block, page 
 
 ## Appearance
 
-Use greyscale with one accent colour. Dark mode applies to the controls and to the default editing paper and text. It is a viewing preference in the editor. Authored colours, photos and SVGs retain their appearance, and Preview and saved HTML use the authored appearance.
+Use greyscale with one accent colour. Light and dark themes change the app controls, panels and the area around the document. The document follows its own appearance settings while editing, in Preview, and in saved HTML. A sheet with white paper stays white in a dark app, and a sheet with dark paper stays dark in a light app.
 
-| Surface | Light editing | Dark editing | Preview and saved HTML |
+| Surface | Light app | Dark app | Preview and saved HTML |
 | --- | --- | --- | --- |
-| Default paper and text | Light paper, dark text | Dark paper, light text | Document appearance |
-| Authored colours, photos and SVGs | Document appearance | Document appearance | Document appearance |
+| App controls and surrounding workspace | Light greys | Dark greys | Preview uses the app theme around the document |
+| Paper, text, colours, photos and SVGs | Document settings and defaults | Document settings and defaults | Document settings and defaults |
 
-## Proposed direction
+## Workspace layout
 
-Give the document most of the space. Put file and save actions in one predictable place. Show editing tools near the work and show detailed properties when they are needed.
+Place **Blocks** on the left and **Properties** on the right, with the document between them. Let the user collapse either panel independently. The block tree still provides access to nested or covered blocks, and Properties shows the selected block's relevant fields. Selecting a block from the tree or document updates both panels.
 
-Start with the Field station moodboard. Walk through adding a photo, placing and resizing it, editing the nearby Material notes, and undoing those changes. Use the architectural sheet to check that the same controls let you reach covered blocks through the hierarchy and adjust their grid position. Use the workshop note and paged notebook later to check how the design feels when writing continuously.
+```text
+[ Blocks ] [                    Document                    ] [ Properties ]
+```
 
-### Board and sheet panels
+## Proposed work
 
-On the architectural sheet, select the image beneath the transparent annotation through the block tree and change its grid span in Properties. The current app stacks both in one sidebar. This pushes the properties lower as the tree grows.
+1. **Build the workspace around the document.** Put file and save actions in one place, label Content and Composition together, and give zoom and page controls a consistent location. Add independently collapsible panels and the light and dark app colours. Check the layout on a typical laptop viewport with both panels open and with each one collapsed.
+2. **Make the common board and sheet actions easy to find.** Put Add block and other common actions in the Composition toolbar. Show formatting or media actions when relevant in Content. Keep the selected block, camera and keyboard focus coherent when switching modes or editing properties. Use shared actions for shortcuts, the toolbar and command search. Walk through placing a photo and editing the neighbouring caption on the moodboard, then use Blocks to select a covered image and change its grid span on the architectural sheet.
+3. **Check the rest of the editor.** Write and format a workshop note, add a notebook page, and navigate away and back without losing the place. Check that open, save, save as, undo and redo still work in the new interface. Rerun the existing model and browser workflows, including offline loading. Compare Edit, Preview, and saved HTML in both themes using a light sheet and a sheet with a custom background.
 
-Consider either a block tree on the left and selected block properties on the right, or one sidebar with Blocks and Properties tabs. Separate panels let you see and use both parts of the task at once. Tabs reserve more width for the sheet. Keep the selection and its focus in sync across the board, tree and inspector. Put frequent actions such as Add block and Duplicate in the composition toolbar so either panel arrangement can support them.
+The shell owns theme, panel visibility, focus and tool placement. Keep document rendering, layout rules, undo history and file handling on their existing paths. The plan uses the current document appearance settings and defaults.
 
-## Open questions
+## Ready to review
 
-- Should the block tree and Properties have separate collapsible panels, or share one tabbed sidebar?
+A first usability pass succeeds when someone can complete the moodboard and sheet walkthroughs without instructions, find the current mode at a glance, and keep their place when changing modes or collapsing a panel. Use the note and notebook to look for regressions in writing.
+
+No open design choices are required to review the brief. Exact colours, spacing and panel widths can be chosen while implementing and checked against the greyscale direction.
