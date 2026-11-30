@@ -22,3 +22,5 @@
 - Update agreed architecture only when the decision is actually made.
 - Report blockers, compromises, deviations and evidence for the next prototype.
 - Define the next prototype adaptively after evaluation, not via a fixed roadmap.
+
+- Keep the deployed PWA manifest ID stable and unique to this app's Pages path; scope the worker and namespace caches/storage. Never use an origin-root ID for a subdirectory app.
